@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--generated on 2020-03-04 18:25:00 by create_sumo_vtypes.py-->
+
+<routes>
+    <vType id="stop_type" decel='5' minGap="2.00"  carFollowModel="IDMM" tau="0.6"/>
+    <vType id="DEFAULT_VEHTYPE" minGap="2.50" tau="1.0"  color="255,255,255" Class="passenger" accel="0.5"/>
+    <route id='stop_route' edges='-0'/>
+     <flow id="flow_0" begin="0.00" departLane="2" departSpeed="15" departPos="10" from="-0" to="-0" end="4800.00" vehsPerHour="300.00" type="DEFAULT_VEHTYPE"/>
+     <flow id="flow_1" begin="0" departLane="3" departSpeed="15" departPos="10" from="-0" to="-0"  end="4800.00" vehsPerHour="200.00" type="DEFAULT_VEHTYPE"/>
+     <flow id="flow_2" begin="0" departLane="4" departSpeed="15" departPos="10" from="-0" to="-0"  end="4800.00" vehsPerHour="350.00" type="DEFAULT_VEHTYPE"/>
+
+     <vehicle id = 'stop_v' type = 'stop_type' route = 'stop_route' depart = '0' departPos='200' departLane='3' departSpeed='10'  color='255, 0, 0'>
+        <stop lane='-0_3' endPos="300" until='50'/>
+     </vehicle>
+</routes>
