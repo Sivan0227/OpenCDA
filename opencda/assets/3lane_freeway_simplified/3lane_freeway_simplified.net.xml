@@ -1,0 +1,82 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- generated on 2023-07-14 18:30:33 by Eclipse SUMO netconvert Version 1.17.0
+<configuration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/netconvertConfiguration.xsd">
+
+    <input>
+        <type-files value="C:\Users\pc\CARLA_0.9.12\WindowsNoEditor\Co-Simulation\Sumo\util\data/opendrive_netconvert.typ.xml"/>
+        <opendrive-files value="C:\Users\pc\Documents\Roadrunner_Files\3lane_freeway\Exports\3lane_freeway_simplified.xodr"/>
+    </input>
+
+    <output>
+        <output-file value="C:\Users\pc\AppData\Local\Temp\tmpportqz89\3lane_freeway_simplified.net.xml"/>
+        <output.original-names value="true"/>
+    </output>
+
+    <processing>
+        <geometry.remove value="true"/>
+        <geometry.min-radius.fix value="true"/>
+    </processing>
+
+    <tls_building>
+        <tls.discard-loaded value="true"/>
+    </tls_building>
+
+    <junctions>
+        <no-turnarounds.except-deadend value="true"/>
+    </junctions>
+
+    <formats>
+        <opendrive.import-all-lanes value="true"/>
+        <opendrive.curve-resolution value="1"/>
+    </formats>
+
+</configuration>
+-->
+<net xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="1.16" junctionCornerDetail="5" rectangularLaneCut="true" limitTurnSpeed="5.50" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
+  <location netOffset="0.84,-0.33" convBoundary="0.00,0.00,0.64,3000.00" origBoundary="-0.21,0.33,-0.21,3000.33" projParameter="!"/>
+  <type id="bidirectional" priority="1" speed="1.39" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" width="3.65"/>
+  <type id="biking" priority="-1" speed="5.56" allow="bicycle" width="1.50"/>
+  <type id="border" priority="0" speed="1.39" disallow="all" discard="1" width="0.10"/>
+  <type id="driving" priority="1" speed="13.89" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" width="3.65"/>
+  <type id="entry" priority="1" speed="22.22" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" width="3.65"/>
+  <type id="exit" priority="1" speed="22.22" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" width="3.65"/>
+  <type id="median" priority="0" speed="1.39" disallow="all" discard="1" width="0.10"/>
+  <type id="mwyEntry" priority="1" speed="22.22" allow="private emergency authority army vip passenger hov taxi bus coach delivery truck trailer motorcycle evehicle custom1 custom2" width="3.65"/>
+  <type id="mwyExit" priority="1" speed="22.22" allow="private emergency authority army vip passenger hov taxi bus coach delivery truck trailer motorcycle evehicle custom1 custom2" width="3.65"/>
+  <type id="none" priority="0" speed="1.39" disallow="all" discard="1" width="1.00"/>
+  <type id="offRamp" priority="1" speed="22.22" allow="private emergency authority army vip passenger hov taxi bus coach delivery truck trailer motorcycle evehicle custom1 custom2" width="3.65"/>
+  <type id="onRamp" priority="1" speed="22.22" allow="private emergency authority army vip passenger hov taxi bus coach delivery truck trailer motorcycle evehicle custom1 custom2" width="3.65"/>
+  <type id="parking" priority="1" speed="1.39" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" width="2.50"/>
+  <type id="rail" priority="3" speed="33.33" allow="rail_urban rail rail_electric rail_fast" width="3.65"/>
+  <type id="restricted" priority="0" speed="13.89" disallow="all" width="3.65"/>
+  <type id="roadWorks" priority="0" speed="1.39" allow="authority" width="3.65"/>
+  <type id="shoulder" priority="0" speed="1.39" disallow="all" discard="1" width="1.00"/>
+  <type id="sidewalk" priority="-2" speed="2.78" allow="pedestrian" width="2.50"/>
+  <type id="special1" priority="1" speed="22.22" allow="custom1" discard="1" width="3.65"/>
+  <type id="special2" priority="1" speed="22.22" allow="custom2" discard="1" width="3.65"/>
+  <type id="special3" priority="1" speed="22.22" allow="custom1 custom2" discard="1" width="3.65"/>
+  <type id="stop" priority="1" speed="13.89" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" width="3.65"/>
+  <type id="tram" priority="2" speed="13.89" allow="tram" width="3.65"/>
+  <edge id="-0" from="0.begin" to="0.end" priority="1" type="shoulder|shoulder|driving|driving|driving|shoulder" shape="0.00,0.00 0.00,3000.00">
+    <lane id="-0_0" index="0" disallow="all" speed="17.88" length="3000.00" width="0.63" shape="11.95,-0.00 11.95,3000.00" type="shoulder">
+      <param key="origId" value="0_-6"/>
+    </lane>
+    <lane id="-0_1" index="1" disallow="all" speed="17.88" length="3000.00" width="0.50" shape="11.38,-0.00 11.39,3000.00" type="shoulder">
+      <param key="origId" value="0_-5"/>
+    </lane>
+    <lane id="-0_2" index="2" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="17.88" length="3000.00" width="3.50" shape="9.38,-0.00 9.39,3000.00" type="driving">
+      <param key="origId" value="0_-4"/>
+    </lane>
+    <lane id="-0_3" index="3" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="17.88" length="3000.00" width="3.50" shape="5.88,-0.00 5.89,3000.00" type="driving">
+      <param key="origId" value="0_-3"/>
+    </lane>
+    <lane id="-0_4" index="4" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="17.88" length="3000.00" width="3.50" shape="2.38,-0.00 2.39,3000.00" type="driving">
+      <param key="origId" value="0_-2"/>
+    </lane>
+    <lane id="-0_5" index="5" disallow="all" speed="17.88" length="3000.00" width="0.64" shape="0.32,0.00 0.32,3000.00" type="shoulder">
+      <param key="origId" value="0_-1"/>
+    </lane>
+  </edge>
+  <junction id="0.begin" type="dead_end" x="0.64" y="0.00" incLanes="" intLanes="" shape="0.63,0.00 11.13,0.00"/>
+  <junction id="0.end" type="dead_end" x="0.64" y="3000.00" incLanes="-0_0 -0_1 -0_2 -0_3 -0_4 -0_5" intLanes="" shape="11.14,3000.00 0.64,3000.00"/>
+</net>
