@@ -10,6 +10,6 @@
      <flow id="flow_2" begin="0" departLane="4" departSpeed="15" departPos="10" from="-0" to="-0"  end="4800.00" vehsPerHour="350.00" type="DEFAULT_VEHTYPE"/>
 
      <vehicle id = 'stop_v' type = 'stop_type' route = 'stop_route' depart = '0' departPos='200' departLane='3' departSpeed='10'  color='255, 0, 0'>
-        <stop lane='-0_3' endPos="300" until='50'/>
+        <stop lane='-0_3' endPos="500" until='50'/>
      </vehicle>
 </routes>
