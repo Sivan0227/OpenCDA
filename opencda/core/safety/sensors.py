@@ -75,6 +75,68 @@ class CollisionSensor(object):
             self.sensor.destroy()
 
 
+class EmergencyDetector(object):
+    """
+    Emergency detection sensor.
+
+    Parameters
+    ----------
+    vehicle : carla.Vehicle
+        The carla.Vehicle, this is for cav.
+    params : dict
+        The dictionary containing sensor configurations.
+
+    Attributes
+    ----------
+    image : np.ndarray
+        Current received rgb image.
+    sensor : carla.sensor
+        The carla sensor that mounts at the vehicle.
+    """
+
+    def __init__(self, params):
+        self.front_collision = False
+        self.nearest_veh_info = {} #pos spd
+        self._lat_threshold = params['lat_thresh']
+        self._ttc_threshold = params['ttc_thresh']
+
+    def return_status(self):
+        return {'front_collision': self.front_collision,'nearest_veh_info':self.nearest_veh_info}
+
+    def tick(self, data_dict):
+        objected_vehicles = data_dict['objects']['vehicles']
+        ego_pos = data_dict['ego_pos'].location
+        have_flag = 0
+        nearest_veh_pos_x = 1000000
+        nearest_loc = []
+        nearest_spd = -1
+        for i in objected_vehicles:
+            pos = i.get_location()
+            # 如果横向距离足够近说明在正前方（只有在特定直线场景下成立，后续需改进）
+            if abs(ego_pos.y-pos.y) <=  self._lat_threshold:
+                if nearest_veh_pos_x >= pos.x-ego_pos.x:
+                    nearest_veh_pos_x = pos.x-ego_pos.x
+                    nearest_spd = i.get_velocity().x
+                    nearest_loc = pos
+                    have_flag = 1
+        if have_flag:
+            #检查ttc阈值
+            ttc = nearest_veh_pos_x/(nearest_spd/3.6) if nearest_spd != 0 else 1000
+            if ttc <= self._ttc_threshold:
+                self.front_collision = True
+                # self.nearest_veh_info['pos'] = nearest_loc
+                self.nearest_veh_info['spd'] = nearest_spd
+
+    def destroy(self) -> None:
+        """
+        Clear collision sensor in Carla world.
+        """
+        self._history.clear()
+        if self.sensor.is_alive:
+            self.sensor.stop()
+            self.sensor.destroy()
+
+
 class StuckDetector(object):
     """
     Stuck detector used to detect vehicle stuck in simulator.

@@ -36,10 +36,19 @@ class FSM(Enum):
         vehicle will switch to maintaining state.
     LEADING_MODE : int
         The vehicle is the platoon leader.
-    ABONDON:
+    ABONDON: int
         Current joining is abandoned.
-    DISABLE:
+    DISABLE: int
         V2X is not available and thus won't join any platoon.
+    LEADING_DECELERATION: int
+        The leader is facing a collision and need to decelerate immediatly
+    PLATOON_EMERGENCY: int
+        The platoon need to dece or split to aviod the collision
+    EMERGENCY_SPLITING: int
+        The vehicle is changing the lane because of the emergency collision
+    EMERGENCY_DECELERATING: int
+        The vehicle is decelerating because of the emergency collision
+    
     """
     SEARCHING = 0
     OPEN_GAP = 1
@@ -53,3 +62,8 @@ class FSM(Enum):
     LEADING_MODE = 9
     ABONDON = 10
     DISABLE = 11
+    LEADING_DECELERATION = 12
+    PLATOON_EMERGENCY = 13
+    EMERGENCY_SPLITING = 14
+    EMERGENCY_DECELERATING = 15
+

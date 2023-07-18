@@ -6,7 +6,7 @@ import numpy as np
 import carla
 
 from opencda.core.safety.sensors import CollisionSensor, \
-    TrafficLightDector, StuckDetector, OffRoadDetector
+    TrafficLightDector, StuckDetector, OffRoadDetector, EmergencyDetector
 
 
 class SafetyManager:
@@ -23,7 +23,9 @@ class SafetyManager:
     def __init__(self, vehicle, params):
         self.vehicle = vehicle
         self.print_message = params['print_message']
+        self.status_dict = {}
         self.sensors = [CollisionSensor(vehicle, params['collision_sensor']),
+                        EmergencyDetector(params['emergency_detector']),
                         StuckDetector(params['stuck_dector']),
                         OffRoadDetector(params['offroad_dector']),
                         TrafficLightDector(params['traffic_light_detector'],
@@ -44,8 +46,10 @@ class SafetyManager:
             if print_flag:
                 print("Safety Warning from the safety manager:")
                 print(status_dict)
+        self.status_dict = status_dict
 
-
+    def get_status(self) -> dict:
+        return self.status_dict
     def destroy(self):
         for sensor in self.sensors:
             sensor.destroy()

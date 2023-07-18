@@ -61,8 +61,15 @@ class PlatooningManager(object):
         self.origin_leader_target_speed = 0
         self.recover_speed_counter = 0
 
+        # this is used to control platooning speed during split
+        self.leader_dece_speed = 0
+        self.origin_leader_dece_speed = 0
+        self.recover_dece_speed_counter = 0
+
         cav_world.update_platooning(self)
         self.cav_world = weakref.ref(cav_world)()
+
+        self.front_collision = {}
 
     def set_lead(self, vehicle_manager):
         """
@@ -209,8 +216,10 @@ class PlatooningManager(object):
         Update CAV world information for every member in the list.
         """
         self.reset_speed()
-        for i in range(len(self.vehicle_manager_list)):
+        for i in range(len(self.vehicle_manager_list)):             
             self.vehicle_manager_list[i].update_info()
+            if i == 0:
+                self.front_collision = self.vehicle_manager_list[i].emergency_collision_status
         # update the center location of the platoon
         self.cal_center_loc()
 

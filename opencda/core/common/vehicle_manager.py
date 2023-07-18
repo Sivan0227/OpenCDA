@@ -137,6 +137,8 @@ class VehicleManager(object):
 
         cav_world.update_vehicle_manager(self)
 
+        self.emergency_collision_status = {}
+
     def set_destination(
             self,
             start_location,
@@ -192,6 +194,8 @@ class VehicleManager(object):
                         'world': self.vehicle.get_world(),
                         'static_bev': self.map_manager.static_bev}
         self.safety_manager.update_info(safety_input)
+        self.emergency_collision_status = self.safety_manager.get_status()["front_collision"]
+        self.emergency_collision_status.update( self.safety_manager.get_status()['nearest_veh_info'])
 
         # update ego position and speed to v2x manager,
         # and then v2x manager will search the nearby cavs

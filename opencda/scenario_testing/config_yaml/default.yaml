@@ -104,6 +104,9 @@ vehicle_base:
     collision_sensor:
       history_size: 30
       col_thresh: 1
+    emergency_detector: # emergency split
+      lat_thresh: 1
+      ttc_thresh: 5
     stuck_dector:
       len_thresh: 500
       speed_thresh: 0.5

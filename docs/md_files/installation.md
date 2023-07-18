@@ -85,7 +85,7 @@ After dependencies are installed, we need to install the CARLA python library in
 You can do this by running this script:
 ```sh
 export CARLA_HOME=/path/to/your/CARLA_ROOT
-export CARLA_VERSION=0.9.11 #or 0.9.12 depends on your CARLA
+export CARLA_VERSION=0.9.12 #or 0.9.12 depends on your CARLA
 . setup.sh
 ```
 If everything works correctly, you will see a cache folder is created in your OpenCDA root dir, and the terminal shows

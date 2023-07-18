@@ -47,10 +47,10 @@ def run_scenario(opt, scenario_params):
                 map_helper=map_api.spawn_helper_2lanefree,
                 data_dump=False)
 
-        # single_cav_list = \
-        #     scenario_manager.create_vehicle_manager(application=['platooning'],
-        #                                             map_helper=map_api.
-        #                                             spawn_helper_2lanefree)
+        single_cav_list = \
+            scenario_manager.create_vehicle_manager(application=['platooning'],
+                                                    map_helper=map_api.
+                                                    spawn_helper_2lanefree)
 
         # create evaluation manager
         eval_manager = \
@@ -74,13 +74,13 @@ def run_scenario(opt, scenario_params):
                 platoon.update_information()
                 platoon.run_step()
 
-            # for i, single_cav in enumerate(single_cav_list):
-            #     if single_cav.v2x_manager.in_platoon():
-            #         single_cav_list.pop(i)
+            for i, single_cav in enumerate(single_cav_list):
+                if single_cav.v2x_manager.in_platoon():
+                    single_cav_list.pop(i)
 
-            #     single_cav.update_info()
-            #     control = single_cav.run_step()
-            #     single_cav.vehicle.apply_control(control)
+                single_cav.update_info()
+                control = single_cav.run_step()
+                single_cav.vehicle.apply_control(control)
 
     finally:
         eval_manager.evaluate()
@@ -89,5 +89,5 @@ def run_scenario(opt, scenario_params):
         for platoon in platoon_list:
             platoon.destroy()
 
-        # for v in single_cav_list:
-        #     v.destroy()
+        for v in single_cav_list:
+            v.destroy()

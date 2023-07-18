@@ -101,6 +101,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
     def run_step(
             self,
             target_speed=None,
+            leader_front_collision=None,
             collision_detector_enabled=True,
             lane_change_allowed=True):
         """
@@ -124,6 +125,25 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         self.dist_gap = 100.0
 
         status = self.v2x_manager.get_platoon_status()
+        emergency_collision_status = leader_front_collision["front_collision"]
+        front_veh_spd = leader_front_collision['nearest_veh_info']['spd']
+
+        # 如果头车前有碰撞，头车紧急减速
+        if status == FSM.LEADING_MODE and emergency_collision_status:
+            self.v2x_manager.set_platoon_status(FSM.LEADING_DECELERATION)
+            print("collision warning! need emergency deceleration!")
+        # 如果头车前有碰撞，车队紧急状态，后续分为减速和离队
+        if status == FSM.MAINTINING and emergency_collision_status:
+            self.v2x_manager.set_platoon_status(FSM.PLATOON_EMERGENCY) 
+        # 如果头车前车无碰撞，头车恢复领队
+        if status == FSM.LEADING_DECELERATION and front_veh_spd != 0 and not emergency_collision_status:
+            self.v2x_manager.set_platoon_status(FSM.LEADING_MODE)
+        # 如果头车前车无碰撞，车队恢复跟车
+        if status == FSM.EMERGENCY_DECELERATING and front_veh_spd != 0 and not emergency_collision_status:
+            self.v2x_manager.set_platoon_status(FSM.MAINTINING)
+        
+        status = self.v2x_manager.get_platoon_status()
+
         # case1: the vehicle is not cda enabled
         if status == FSM.DISABLE:
             return super().run_step(target_speed,
@@ -208,7 +228,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             return target_speed, target_waypoint
 
         # case 6: leading vehicle behavior
-        if status == FSM.LEADING_MODE:
+        if status == FSM.LEADING_MODE and not emergency_collision_status:
             return super().run_step(target_speed, collision_detector_enabled)
 
         # case7: maintaining status
@@ -218,6 +238,11 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         # case8: Open Gap status
         if status == FSM.OPEN_GAP:
             return self.run_step_open_gap()
+        
+        # case9: 前方紧急，头车需减速或停车
+        if status == FSM.LEADING_DECELERATION:
+
+
 
     def update_information(self, ego_pos, ego_speed, objects):
         """
