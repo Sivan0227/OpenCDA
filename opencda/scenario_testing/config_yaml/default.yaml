@@ -177,6 +177,8 @@ carla_traffic_manager:
 platoon_base:
   max_capacity: 10
   inter_gap: 0.6 # desired time gap
+  emergency_safey_gap: 1 # 最小刹车预留距离m
+  max_dece: 4.5
   open_gap: 1.2 # open gap
   warm_up_speed: 55 # required speed before cooperative merging
   change_leader_speed: true # whether to assign leader multiple speed to follow

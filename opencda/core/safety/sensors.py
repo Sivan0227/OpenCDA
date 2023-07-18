@@ -124,7 +124,7 @@ class EmergencyDetector(object):
             ttc = nearest_veh_pos_x/(nearest_spd/3.6) if nearest_spd != 0 else 1000
             if ttc <= self._ttc_threshold:
                 self.front_collision = True
-                # self.nearest_veh_info['pos'] = nearest_loc
+                self.nearest_veh_info['pos'] = nearest_loc
                 self.nearest_veh_info['spd'] = nearest_spd
 
     def destroy(self) -> None:

@@ -87,6 +87,15 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         # this is used to control gap opening during cooperative joining
         self.current_gap = self.inter_gap
 
+        self.emergency_safey_gap = platoon_yaml['emergency_safey_gap']
+        # 车队能稳定连续减速的减速度
+        self.max_dece = platoon_yaml['max_dece']
+
+        self.last_platoon = self.v2x_manager.get_platoon_last()
+        self.last_platoon_speed = self.last_platoon.agent._ego_speed
+
+        self.average_platoon_dis = self.last_platoon_speed/3.6*self.inter_gap
+
         # used for merging vehicle
         self.destination_changed = False
 
@@ -114,6 +123,9 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         target_speed : float
             Target speed in km/h
 
+        leader_front_collision : dict
+            {"front_collision":,'nearest_veh_info':{'spd':,"loc"}}
+            
         collision_detector_enabled : bool
             Whether collision detection enabled.
 
@@ -127,14 +139,28 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         status = self.v2x_manager.get_platoon_status()
         emergency_collision_status = leader_front_collision["front_collision"]
         front_veh_spd = leader_front_collision['nearest_veh_info']['spd']
+        front_veh_loc = leader_front_collision['nearest_veh_info']['loc']
 
-        # 如果头车前有碰撞，头车紧急减速
+        # 如果头车前有碰撞
         if status == FSM.LEADING_MODE and emergency_collision_status:
-            self.v2x_manager.set_platoon_status(FSM.LEADING_DECELERATION)
-            print("collision warning! need emergency deceleration!")
+            dece_needed = self.calcu_decele(self._ego_pos,self._ego_speed,front_veh_loc,front_veh_spd)
+            if dece_needed > self.max_dece: # 如果减速度不够用就换道
+                self.v2x_manager.set_platoon_status(FSM.LEADER_LANE_CHANGING)
+            else: # 如果减速度够用就减速
+                self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING)
+            print("collision warning! need emergency contonl!")
         # 如果头车前有碰撞，车队紧急状态，后续分为减速和离队
         if status == FSM.MAINTINING and emergency_collision_status:
-            self.v2x_manager.set_platoon_status(FSM.PLATOON_EMERGENCY) 
+            front_vehicle_manager, _=self.v2x_manager.get_platoon_front_rear_s()
+            if front_vehicle_manager.get_platoon_status() in [FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING]:
+                stopping_vehicle_loc, stopping_vehicle_spd= self.check_stopping_vehicle()
+                dece_needed = self.calcu_decele(self._ego_pos,self._ego_speed,stopping_vehicle_loc,stopping_vehicle_spd)
+                if dece_needed > self.max_dece: # 如果减速度不够用就换道
+                    self.v2x_manager.set_platoon_status(FSM.EMERGENCY_LANE_CHANGING)
+                else: # 如果减速度够用就减速
+                    self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING)
+            else:
+                self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING) 
         # 如果头车前车无碰撞，头车恢复领队
         if status == FSM.LEADING_DECELERATION and front_veh_spd != 0 and not emergency_collision_status:
             self.v2x_manager.set_platoon_status(FSM.LEADING_MODE)
@@ -228,7 +254,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             return target_speed, target_waypoint
 
         # case 6: leading vehicle behavior
-        if status == FSM.LEADING_MODE and not emergency_collision_status:
+        if status == FSM.LEADING_MODE:
             return super().run_step(target_speed, collision_detector_enabled)
 
         # case7: maintaining status
@@ -241,6 +267,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         
         # case9: 前方紧急，头车需减速或停车
         if status == FSM.LEADING_DECELERATION:
+            self.run_step_leading_deceleration(front_veh_loc,front_veh_spd)
 
 
 
@@ -981,3 +1008,17 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 clean=True)
 
         return (*super().run_step(self.tailgate_speed), FSM.FRONT_JOINING)
+    
+    def run_step_leading_deceleration(self, front_veh_loc,front_veh_spd):
+        target_speed = calcu_decele(self._ego_pos,self._ego_speed,front_veh_loc,front_veh_spd)
+        target_speed, target_waypoint = \
+            super().run_step(target_speed=1.5 *
+                                          frontal_vehicle_speed,
+                             collision_detector_enabled=False)
+    
+    def calcu_decele(self, ego_loc,ego_spd,front_loc,front_spd):
+        # 用于紧急情况刹车，因此不考虑后车，只考虑不碰撞
+        v_diff = ego_spd-front_spd
+        x_diff = front_loc.x-ego_loc.x - self.emergency_safey_gap
+        a = v_diff**2/(2*(x_diff))
+

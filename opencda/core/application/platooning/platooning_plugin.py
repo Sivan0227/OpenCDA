@@ -79,6 +79,7 @@ class PlatooningPlugin(object):
         # used to label the front and rear vehicle position
         self.front_vehicle = None
         self.rear_vechile = None
+        self.last_vechile = None
 
     def update_info(self, ego_pos, ego_spd):
         """
@@ -101,6 +102,7 @@ class PlatooningPlugin(object):
         """
         self.front_vehicle = None
         self.rear_vechile = None
+        self.last_vechile = None
 
         self.leader = False
         self.platooning_object = None
@@ -261,11 +263,13 @@ class PlatooningPlugin(object):
         if min_index == 0 and min_angle > 90:
             self.front_vehicle = None
             self.rear_vechile = pm.vehicle_manager_list[0]
+            self.last_vechile = pm.vehicle_manager_list[-1]
             return True, min_index, platoon_vehicle_list
 
         self.front_vehicle = pm.vehicle_manager_list[min_index]
 
         if min_index < len(pm.vehicle_manager_list) - 1:
             self.rear_vechile = pm.vehicle_manager_list[min_index + 1]
+            self.last_vechile = pm.vehicle_manager_list[-1]
 
         return True, min_index, platoon_vehicle_list

@@ -139,6 +139,13 @@ class VehicleManager(object):
 
         self.emergency_collision_status = {}
 
+        self.safety_input = {'ego_pos': None,
+                        'ego_speed': None,
+                        'objects': None,
+                        'carla_map': None,
+                        'world': None,
+                        'static_bev': None}
+
     def set_destination(
             self,
             start_location,
@@ -187,7 +194,7 @@ class VehicleManager(object):
         self.map_manager.update_information(ego_pos)
 
         # this is required by safety manager
-        safety_input = {'ego_pos': ego_pos,
+        self.safety_input = {'ego_pos': ego_pos,
                         'ego_speed': ego_spd,
                         'objects': objects,
                         'carla_map': self.carla_map,
