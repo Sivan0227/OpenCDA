@@ -132,6 +132,18 @@ class ObstacleVehicle(object):
         Return the velocity of the object vehicle.
         """
         return self.velocity
+    
+    def get_bounding_box(self):
+        """
+        Return the velocity of the object vehicle.
+        """
+        return self.bounding_box
+    
+    def get_carla_id(self):
+        """
+        Return the velocity of the object vehicle.
+        """
+        return self.carla_id
 
     def set_carla_id(self, id):
         """

@@ -149,6 +149,7 @@ class PlatooningManager(object):
         Update the members' front and rear vehicle.
         This should be called whenever new member added to the platoon list.
         """
+        # todo # 如果有人离队，这个逻辑不成立
         for i, vm in enumerate(self.vehicle_manager_list):
             if i != 0:
                 vm.v2x_manager.set_platoon(i, leader=False)

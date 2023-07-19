@@ -200,7 +200,7 @@ class VehicleManager(object):
                         'carla_map': self.carla_map,
                         'world': self.vehicle.get_world(),
                         'static_bev': self.map_manager.static_bev}
-        self.safety_manager.update_info(safety_input)
+        self.safety_manager.update_info(self.safety_input)
         self.emergency_collision_status = self.safety_manager.get_status()["front_collision"]
         self.emergency_collision_status.update( self.safety_manager.get_status()['nearest_veh_info'])
 

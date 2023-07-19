@@ -318,3 +318,27 @@ class V2XManager(object):
             Rear vehicle of the ego vehicle in the platoon.
         """
         return self.platooning_plugin.last_vechile
+    
+    def get_whether_platoon_first(self):
+        """
+        Get the ego vehicle's front and rear cav in the platoon
+
+        Returns
+        -------
+        front_vehicle : opencda object
+            Front vehicle of the ego vehicle in the platoon.
+
+        rear_vehicle : opencda object
+            Rear vehicle of the ego vehicle in the platoon.
+        """
+        return self.platooning_plugin.leader
+    
+    def check_in_platoon(self,pos,needed_check_vm):
+        while needed_check_vm.get_platoon_front_rear()[0]:
+            vm = needed_check_vm.get_platoon_front_rear()[0]
+            loc = vm.get_ego_pos().location
+            if pos.x == loc.x and pos.y == loc.y:
+                return True
+            needed_check_vm = vm
+        return False
+

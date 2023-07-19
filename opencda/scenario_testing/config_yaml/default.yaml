@@ -132,8 +132,8 @@ vehicle_base:
       waypoint_update_freq: 9 # used to control waypoint updating frequency
       min_dist: 3 # used to pop out the waypoints too close to current location
       trajectory_dt: 0.20 # for every dt seconds, we sample a trajectory point from the trajectory path as next goal state
-      debug: false # whether to draw future/history waypoints
-      debug_trajectory: false # whether to draw the trajectory points and path
+      debug: true # whether to draw future/history waypoints
+      debug_trajectory: true # whether to draw the trajectory points and path
 
   controller:
     type: pid_controller # this has to be exactly the same name as the controller py file
@@ -148,9 +148,9 @@ vehicle_base:
         k_i: 0.032
       dynamic: false # whether use dynamic pid setting
       dt: ${world.fixed_delta_seconds} # this should be equal to your simulation time-step
-      max_brake: 1.0
-      max_throttle: 1.0
-      max_steering: 0.3
+      max_brake: 4.5  # 1
+      max_throttle: 3 # 1
+      max_steering: 1 # 0.3
   v2x:  # communication related
     enabled: true
     communication_range: 35
@@ -179,6 +179,7 @@ platoon_base:
   inter_gap: 0.6 # desired time gap
   emergency_safey_gap: 1 # 最小刹车预留距离m
   max_dece: 4.5
+  lat_thresh: 1
   open_gap: 1.2 # open gap
   warm_up_speed: 55 # required speed before cooperative merging
   change_leader_speed: true # whether to assign leader multiple speed to follow
