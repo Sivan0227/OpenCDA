@@ -175,12 +175,12 @@ carla_traffic_manager:
 
 # define the platoon basic characteristics
 platoon_base:
-  dec_algo: hard_code # hard code idm
+  dec_algo: idm # hard_code idm
   max_capacity: 10
   inter_gap: 0.6 # desired time gap
-  emergency_safey_gap: 3 # 最小刹车预留距离m
-  cftb_dece : 2 # comfortable deceleration
-  max_dece: 4.5
+  emergency_safey_gap: 2 # 最小刹车预留距离m
+  cftb_dece : 3 # comfortable deceleration
+  max_dece: 7
   lat_thresh: 1
   ttc_threshold: 2
   open_gap: 1.2 # open gap

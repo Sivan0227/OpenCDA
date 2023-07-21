@@ -89,6 +89,7 @@ class BehaviorAgent(object):
         # ego pos(transform) and speed(km/h) retrieved from localization module
         self._ego_pos = None
         self._ego_speed = 0.0
+        self._ego_dec = 0.0
         self._map = carla_map
 
         # speed related, check yaml file to see the meaning
@@ -294,6 +295,9 @@ class BehaviorAgent(object):
 
         self._local_planner.set_global_plan(route_trace, clean)
 
+    def set_dece(self,dece):
+        self._ego_dec = dece
+    
     def get_local_planner(self):
         """
         return the local planner

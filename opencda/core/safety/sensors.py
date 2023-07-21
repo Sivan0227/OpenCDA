@@ -138,8 +138,8 @@ class EmergencyDetector(object):
         else:
             self.front_collision = False
             self.nearest_veh_info = {"spd":None,"pos":None,"bounding_box":None}
-        if self.front_collision:
-            print(nearest_loc.x,nearest_spd,ttc,self._ttc_threshold)
+        # if self.front_collision:
+        #     print(nearest_loc.x,nearest_spd,ttc,self._ttc_threshold)
     def destroy(self) -> None:
         """
         Clear collision sensor in Carla world.
