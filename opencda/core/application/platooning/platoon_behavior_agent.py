@@ -95,6 +95,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         self.ttc_threshold = platoon_yaml['ttc_threshold']
 
         self.dec_algo = platoon_yaml['dec_algo']
+        self.cftb_dece = platoon_yaml['cftb_dece']
 
         # self.last_platoon = self.v2x_manager.get_platoon_last()
         # self.last_platoon_speed = self.last_platoon.agent._ego_speed
@@ -1113,9 +1114,38 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 [], [], [], trajectory=ego_trajetory)
 
     def idm_deceleration(self,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box):
+        # 如果是头车就按idm模型算，如果不是头车就按照maintianing算，但是间距要更改，自适应
+        # 间距自适应规则：间距随减速度的增大而减小，在减速度0-max之间均匀从期望间距减小至安全间距
         frontal_vehicle_manager, _ = self.v2x_manager.get_platoon_front_rear()
-        if frontal_vehicle_manager:
-            # 头车，需要找到obstacle veh
+        if not frontal_vehicle_manager:
+            # 头车
+            if abs(self._ego_speed) < 0.1:
+                # 此时已经静止
+                front_veh = self.find_front()
+                self._ego_dec = 0
+                # evaluation
+                self.calculate_gap(compute_distance(self._ego_pos.location, front_veh.get.location()))
+                return 0,None
+            if not obstacle_veh_loc:
+                front_veh = self.find_front()
+                self._ego_dec = 0
+                # evaluation
+                self.calculate_gap(compute_distance(self._ego_pos.location, front_veh.get.location()))
+                # 此时还在减速，但是已经和前车没有冲突了，就保持速度
+                return super().run_step(self.tailgate_speed)
+            # use idm deceleration model
+            delta_v = abs(self._ego_speed-obstacle_veh_spd)/3.6
+            expected_dis = compute_distance(self._ego_pos.location, obstacle_veh_loc) + self.emergency_safey_gap
+            expected_dis -= max(
+                            obstacle_veh_box.extent.y,
+                            obstacle_veh_box.extent.x) - max(
+                            self.vehicle.bounding_box.extent.y,
+                            self.vehicle.bounding_box.extent.x)
+            acc = abs((self._ego_speed/3.6 * delta_v / (2*expected_dis))**2/self.cftb_dece)
+            acc = min(acc,self.max_dece)
+            self._ego_dec = acc
+        else:
+            # 非头车，需要找到obstacle veh
             obstacle_veh_loc = frontal_vehicle_manager.v2x_manager.get_ego_pos().location
             obstacle_veh_spd = frontal_vehicle_manager.v2x_manager.get_ego_speed()
             obstacle_veh_box = frontal_vehicle_manager.vehicle.bounding_box
@@ -1128,6 +1158,16 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 obstacle_veh_box.extent.x) - max(
                 self.vehicle.bounding_box.extent.y,
                 self.vehicle.bounding_box.extent.x)
+            acc = self.max_dece
+            frontal_trajectory = frontal_vehicle_manager. \
+                agent.get_local_planner().get_trajectory()
+            front_dec = frontal_vehicle_manager.agent._ego_dec
+            expected_gap = (self.emergency_safey_gap-self.inter_gap)*front_dec/self.max_dece + self.inter_gap
+            # get front speed
+            frontal_speed = obstacle_veh_spd
+
+            # compare speed with frontal veh
+            frontal_speedd_diff = ego_speed - frontal_speed
         
         if len(self._local_planner.get_trajectory()) > self.get_local_planner().trajectory_update_freq - 2:
             return self._local_planner.run_step([], [], [], following=True)
@@ -1142,28 +1182,55 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             ego_speed = self._ego_speed
             ego_trajetory.append([carla.Transform(carla.Location(ego_loc_x,ego_loc_y,ego_loc_z)),
                                     ego_speed])
-            # # get front speed
-            # frontal_speed = obstacle_veh_spd
 
-            # # compare speed with frontal veh
-            # frontal_speedd_diff = ego_speed - frontal_speed
 
             delta_t = self.get_local_planner().dt
             sample_num = int(2.0 // delta_t)
-            t_to_v0 = self._ego_speed/3.6/self.max_dece
+            t_to_v0 = self._ego_speed/3.6/acc
             for i in range(sample_num):
-
-                t = delta_t*(i+1)
-                if t <= t_to_v0:
-                    delta_x = ego_speed/3.6 * t + 1/2 * (-self.max_dece) * (t**2)
+                if not frontal_vehicle_manager:
+                    t = delta_t*(i+1)
+                    if t <= t_to_v0:
+                        delta_x = ego_speed/3.6 * t + 1/2 * (-acc) * (t**2)
+                    else:
+                        delta_x = (ego_speed/3.6)**2/(2*acc)
+                    # if i == 0 and not frontal_vehicle_manager:
+                    #     print(t_to_v0,delta_t,ego_speed,delta_x,max(0,ego_speed - t*acc))
+                    # if not frontal_vehicle_manager:
+                    #     print(ego_loc_x, ego_loc_x+delta_x)
+                    ego_trajetory.append([carla.Transform(carla.Location(ego_loc_x+delta_x,ego_loc_y,ego_loc_z)),
+                                            max(0,ego_speed - t*acc)])
                 else:
-                    delta_x = (ego_speed/3.6)**2/(2*self.max_dece)
-                # if i == 0 and not frontal_vehicle_manager:
-                #     print(t_to_v0,delta_t,ego_speed,delta_x,max(0,ego_speed - t*self.max_dece))
-                # if not frontal_vehicle_manager:
-                #     print(ego_loc_x, ego_loc_x+delta_x)
-                ego_trajetory.append([carla.Transform(carla.Location(ego_loc_x+delta_x,ego_loc_y,ego_loc_z)),
-                                        max(0,ego_speed - t*self.max_dece)])
+                    if i == 0:
+                        pos_x = (frontal_trajectory[i][0].location.x +
+                                expected_gap / delta_t * ego_loc_x) / (
+                                        1 + expected_gap / delta_t)
+                        pos_y = (frontal_trajectory[i][0].location.y +
+                                expected_gap / delta_t * ego_loc_y) / (
+                                        1 + expected_gap / delta_t)
+                    else:
+                        pos_x = (frontal_trajectory[i][0].location.x +
+                                expected_gap / delta_t *
+                                ego_trajetory[i - 1][0].location.x) / \
+                                (1 + expected_gap / delta_t)
+                        pos_y = (frontal_trajectory[i][0].location.y +
+                                expected_gap / delta_t *
+                                ego_trajetory[i - 1][0].location.y) / \
+                                (1 + expected_gap / delta_t)
+
+                    distance = np.sqrt((pos_x - ego_loc_x) **
+                                    2 + (pos_y - ego_loc_y) ** 2)
+                    velocity = distance / delta_t * 3.6
+
+                    ego_trajetory.append([carla.Transform(
+                        carla.Location(pos_x,
+                                    pos_y,
+                                    ego_loc_z)), velocity])
+
+                    ego_loc_x = pos_x
+                    ego_loc_y = pos_y
+                    if i == 0:
+                        self._ego_dec = -(velocity - self._ego_speed/3.6)/delta_t
             # if not frontal_vehicle_manager:
             #     print(ego_trajetory)
             return self._local_planner.run_step(
@@ -1229,10 +1296,15 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         obstacle_vehicles = self.obstacle_vehicles
         nearest_veh_diff_x = 1000000
         ego_pos = self._ego_pos.location
+        flag = false
         for i in obstacle_vehicles:
             pos = i.get_location()
             if pos.x > ego_pos.x and nearest_veh_diff_x >= pos.x-ego_pos.x:
                 nearest_veh_diff_x = pos.x-ego_pos.x
-        return nearest_veh_diff_x
+                flag = True
+        if flag:
+            return i
+        else:
+            return None
     
        

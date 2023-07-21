@@ -178,7 +178,8 @@ platoon_base:
   dec_algo: hard_code # hard code idm
   max_capacity: 10
   inter_gap: 0.6 # desired time gap
-  emergency_safey_gap: 1 # 最小刹车预留距离m
+  emergency_safey_gap: 3 # 最小刹车预留距离m
+  cftb_dece : 2 # comfortable deceleration
   max_dece: 4.5
   lat_thresh: 1
   ttc_threshold: 2
