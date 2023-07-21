@@ -6,9 +6,13 @@
     <vType id="DEFAULT_VEHTYPE" minGap="2.50" tau="1.0"  color="255,255,255" Class="passenger" accel="0.5"/>
      <!-- <flow id="flow_0" begin="0.00" departLane="1" departSpeed="15" departPos="-320" from="-63.0.00" to="-60.0.00" via="-60.0.00" end="4800.00" vehsPerHour="1000.00" type="DEFAULT_VEHTYPE"/>
      <flow id="flow_1" begin="0.2" departLane="0" departSpeed="15" departPos="-320" from="-63.0.00" to="-60.0.00" via="-60.0.00" end="4800.00" vehsPerHour="1000.00" type="DEFAULT_VEHTYPE"/> -->
-    <vType id="stop_type" decel='5' minGap="2.00"  carFollowModel="IDMM" tau="0.6"/>
-    <route id='stop_route' edges='-60.0.00'/>
-     <vehicle id = 'stop_v' type = 'stop_type' route = 'stop_route' depart = '0' departPos='0' departLane='1' departSpeed='10'  color='255, 0, 0'>
-        <stop lane='-60.0.00_1' endPos="200" until='300'/>
+    <vType id="stop_type" decel='10' minGap="2.00"  maxspeed = "20"  tau="0.6"/>
+    <route id='stop_route' edges='-63.0.00 -60.0.00'/>
+     <vehicle id = 'stop_v' type = 'stop_type' route = 'stop_route' depart = '5' departPos='-270' departLane='0' departSpeed='20'  color='255, 0, 0'>
+        <stop lane='-60.0.00_1' endPos="100" until='30'/>
      </vehicle>
+    <!-- <route id='stop_route' edges='-60.0.00'/>
+     <vehicle id = 'stop_v' type = 'stop_type' route = 'stop_route' depart = '18.2' departPos='100' departLane='1' departSpeed='0'  color='255, 0, 0'>
+        <stop lane='-60.0.00_1' endPos="100" until='30'/>
+     </vehicle> -->
 </routes>

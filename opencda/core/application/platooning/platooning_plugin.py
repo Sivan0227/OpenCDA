@@ -183,7 +183,7 @@ class PlatooningPlugin(object):
             Platoon manager ID.
 
         pm : opencda object
-            Platoon manager ID.
+            Platoon manager.
         """
         pm = None
         pmid = None

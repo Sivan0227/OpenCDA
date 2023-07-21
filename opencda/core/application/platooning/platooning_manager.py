@@ -69,7 +69,11 @@ class PlatooningManager(object):
         cav_world.update_platooning(self)
         self.cav_world = weakref.ref(cav_world)()
 
-        self.front_collision = {}
+        self.front_collision = {'front_collision': False ,
+                                'nearest_veh_info':
+                                {'spd': None, 
+                                 'pos': None, 
+                                 'bounding_box': None}}
 
     def set_lead(self, vehicle_manager):
         """
@@ -236,7 +240,7 @@ class PlatooningManager(object):
         control_list = []
         for i in range(len(self.vehicle_manager_list)):
             control = self.vehicle_manager_list[i].run_step(
-                self.leader_target_speed)
+                self.leader_target_speed,self.front_collision)
             control_list.append(control)
 
         for (i, control) in enumerate(control_list):

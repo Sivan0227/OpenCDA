@@ -94,10 +94,12 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         self.lat_thresh = platoon_yaml['lat_thresh']
         self.ttc_threshold = platoon_yaml['ttc_threshold']
 
-        self.last_platoon = self.v2x_manager.get_platoon_last()
-        self.last_platoon_speed = self.last_platoon.agent._ego_speed
+        self.dec_algo = platoon_yaml['dec_algo']
 
-        self.average_platoon_dis = self.last_platoon_speed/3.6*self.inter_gap
+        # self.last_platoon = self.v2x_manager.get_platoon_last()
+        # self.last_platoon_speed = self.last_platoon.agent._ego_speed
+
+        # self.average_platoon_dis = self.last_platoon_speed/3.6*self.inter_gap
 
         # used for merging vehicle
         self.destination_changed = False
@@ -141,55 +143,60 @@ class PlatooningBehaviorAgent(BehaviorAgent):
 
         status = self.v2x_manager.get_platoon_status()
         emergency_collision_status = leader_front_collision["front_collision"]
-        self.obstacle_veh_spd = obstacle_veh_spd = leader_front_collision['nearest_veh_info']['spd']
-        self.obstacle_veh_loc = obstacle_veh_loc = leader_front_collision['nearest_veh_info']['loc']
-        self.obstacle_veh_box = obstacle_veh_box = leader_front_collision['nearest_veh_info']['bounding_box']
-
+        obstacle_veh_spd = leader_front_collision['nearest_veh_info']['spd']
+        obstacle_veh_loc = leader_front_collision['nearest_veh_info']['pos']
+        obstacle_veh_box = leader_front_collision['nearest_veh_info']['bounding_box']
+        stop_flag = False
 
         """首次出现collision风险的情况讨论"""
         # 如果头车前有碰撞
         if status == FSM.LEADING_MODE and emergency_collision_status:
-            dece_needed = self.calcu_decele(self._ego_pos,self._ego_speed,obstacle_veh_loc,obstacle_veh_spd)
+            dece_needed = self.calcu_decele(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
+            print("---------->",leader_front_collision,obstacle_veh_spd,self._ego_speed,dece_needed,obstacle_veh_loc.x,self._ego_pos.location.x)
             if dece_needed > self.max_dece: # 如果减速度不够用就换道
-                self.v2x_manager.set_platoon_status(FSM.LEADER_LANE_CHANGING)
+                self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING)
             else: # 如果减速度够用就减速
                 self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING)
             print("collision warning! need emergency contonl!")
+            stop_flag = True
 
         # 如果头车前有碰撞，车队紧急状态，后续分为减速和离队
         if status == FSM.MAINTINING:
             front_vehicle_manager, _=self.v2x_manager.get_platoon_front_rear()
-            if front_vehicle_manager.get_platoon_status() in [FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING]:
-                dece_needed = self.calcu_decele(self._ego_pos,self._ego_speed,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
+            if front_vehicle_manager.v2x_manager.get_platoon_status() in [FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING]:
+                dece_needed = self.calcu_decele(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
                 if dece_needed > self.max_dece: # 如果减速度不够用就换道
-                    self.v2x_manager.set_platoon_status(FSM.EMERGENCY_LANE_CHANGING)
+                    self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING)
                 else: # 如果减速度够用就减速
                     self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING)
-            else:
+            elif front_vehicle_manager.v2x_manager.get_platoon_status() == FSM.EMERGENCY_DECELERATING:
                 self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING) 
 
         """接着出现collision风险的情况讨论"""
         # 如果头车前车无碰撞，头车恢复领队
-        if self.v2x_manager.get_whether_platoon_first():
-            if status == FSM.EMERGENCY_DECELERATING and obstacle_veh_spd != 0 and not emergency_collision_status:
-                self.v2x_manager.set_platoon_status(FSM.LEADING_MODE)
-        # 如果不是头车
-        elif status == FSM.EMERGENCY_DECELERATING:
-            # 如果前车是换道，他是首辆车，需要找到真实的危险车辆位置
-            front_vehicle_manager, _=self.v2x_manager.get_platoon_front_rear()
-            if front_vehicle_manager.get_platoon_status() in [FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING]:
-                have_harzerd_veh, stopping_vehicle_loc, stopping_vehicle_spd,stopping_veh_box= self.check_stopping_vehicle()
-                if have_harzerd_veh: # 如果有将要碰撞车辆ttc过小
-                    dece_needed = self.calcu_decele(self._ego_pos,self._ego_speed,stopping_vehicle_loc,stopping_vehicle_spd,stopping_veh_box)
-                    if dece_needed > self.max_dece: # 如果减速度不够用就换道
-                        self.v2x_manager.set_platoon_status(FSM.EMERGENCY_LANE_CHANGING)
-                    else: # 如果减速度够用就减速
-                        self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING)
-                else:  # 如果没有碰撞
-                    self.v2x_manager.set_platoon_status(FSM.MAINTINING)
-            else: # 如果前车已经恢复maintain，本车也恢复
-                if front_vehicle_manager.get_platoon_status() == FSM.MAINTINING:
-                    self.v2x_manager.set_platoon_status(FSM.MAINTINING)
+        if not stop_flag:
+            if self.v2x_manager.get_whether_platoon_first():
+                # print("here___________________________________",emergency_collision_status,status)
+                if status == FSM.EMERGENCY_DECELERATING and not emergency_collision_status and self.check_dis()>100:
+                    self.v2x_manager.set_platoon_status(FSM.LEADING_MODE)
+                    # print("here too")
+            # 如果不是头车
+            elif status == FSM.EMERGENCY_DECELERATING:
+                # 如果前车是换道，他是首辆车，需要找到真实的危险车辆位置
+                front_vehicle_manager, _=self.v2x_manager.get_platoon_front_rear()
+                if front_vehicle_manager.v2x_manager.get_platoon_status() in [FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING]:
+                    have_harzerd_veh, stopping_vehicle_loc, stopping_vehicle_spd,stopping_veh_box= self.check_stopping_vehicle()
+                    if have_harzerd_veh: # 如果有将要碰撞车辆ttc过小
+                        dece_needed = self.calcu_decele(stopping_vehicle_loc,stopping_vehicle_spd.x,stopping_veh_box)
+                        if dece_needed > self.max_dece: # 如果减速度不够用就换道
+                            self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING)
+                        else: # 如果减速度够用就减速
+                            self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING)
+                    else:  # 如果没有碰撞
+                        self.v2x_manager.set_platoon_status(FSM.MAINTINING)
+                else: # 如果前车已经恢复maintain，本车也恢复
+                    if front_vehicle_manager.v2x_manager.get_platoon_status() in [FSM.MAINTINING,FSM.LEADING_MODE ]:
+                        self.v2x_manager.set_platoon_status(FSM.MAINTINING)
         
         status = self.v2x_manager.get_platoon_status()
 
@@ -290,7 +297,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         
         # case9: 前方紧急，头车需减速停车
         if status == FSM.EMERGENCY_DECELERATING:
-            self.run_step_emergency_deceleration()
+            return self.run_step_emergency_deceleration(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
 
 
 
@@ -375,7 +382,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         veh_length = 2 * abs(boundingbox.location.y - boundingbox.extent.y)
 
         delta_v = self._ego_speed / 3.6
-        time_gap = distance / delta_v
+        time_gap = distance / delta_v if delta_v!= 0 else 1000
         self.time_gap = time_gap
         self.dist_gap = distance - veh_length
 
@@ -1032,7 +1039,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
 
         return (*super().run_step(self.tailgate_speed), FSM.FRONT_JOINING)
     
-    def run_step_emergency_deceleration(self):
+    def run_step_emergency_deceleration(self,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box):
         """
         Next step behavior planning for speed maintaining.
 
@@ -1044,23 +1051,26 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         target_waypoint : carla.waypoint
             The target waypoint for ego vehicle.
         """
-        frontal_vehicle_manager, _ = self.v2x_manager.get_platoon_front_rear()
-        if not frontal_vehicle_manager:
-            # 头车，需要找到obstacle veh
-            obstacle_veh_loc = self.obstacle_veh_loc
-        else:
-            obstacle_veh_loc = frontal_vehicle_manager.v2x_manager.get_ego_pos().location
+
+        return getattr(self,"{}_deceleration".format(self.dec_algo))(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
         
-        distance = compute_distance(self._ego_pos, obstacle_veh_loc)
+    
+    def hard_code_deceleration(self,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box):
+        frontal_vehicle_manager, _ = self.v2x_manager.get_platoon_front_rear()
+        if frontal_vehicle_manager:
+            # 头车，需要找到obstacle veh
+            obstacle_veh_loc = frontal_vehicle_manager.v2x_manager.get_ego_pos().location
+            obstacle_veh_spd = frontal_vehicle_manager.v2x_manager.get_ego_speed()
+            obstacle_veh_box = frontal_vehicle_manager.vehicle.bounding_box
+            distance = compute_distance(self._ego_pos.location, obstacle_veh_loc)
 
-        # evaluation
-        self.calculate_gap(compute_distance(self._ego_pos, obstacle_veh_loc))
-
-        distance = distance - max(
-            self.obstacle_veh_box.extent.y,
-            self.obstacle_veh_box.extent.x) - max(
-            self.vehicle.bounding_box.extent.y,
-            self.vehicle.bounding_box.extent.x)
+            # evaluation
+            self.calculate_gap(compute_distance(self._ego_pos.location, obstacle_veh_loc))
+            distance = distance - max(
+                obstacle_veh_box.extent.y,
+                obstacle_veh_box.extent.x) - max(
+                self.vehicle.bounding_box.extent.y,
+                self.vehicle.bounding_box.extent.x)
         
         if len(self._local_planner.get_trajectory()) > self.get_local_planner().trajectory_update_freq - 2:
             return self._local_planner.run_step([], [], [], following=True)
@@ -1073,35 +1083,109 @@ class PlatooningBehaviorAgent(BehaviorAgent):
 
             # get ego speed
             ego_speed = self._ego_speed
+            ego_trajetory.append([carla.Transform(carla.Location(ego_loc_x,ego_loc_y,ego_loc_z)),
+                                    ego_speed])
+            # # get front speed
+            # frontal_speed = obstacle_veh_spd
 
-            # get front speed
-            frontal_speed = self.obstacle_veh_spd
-
-            # compare speed with frontal veh
-            frontal_speedd_diff = ego_speed - frontal_speed
+            # # compare speed with frontal veh
+            # frontal_speedd_diff = ego_speed - frontal_speed
 
             delta_t = self.get_local_planner().dt
-            if frontal_speedd_diff > 3.0:
-                delta_t = delta_t + frontal_speedd_diff * 0.0125
-            delta_x = ego_speed.x/3.6 * delta_t + 1/2 * (-self.max_dece) * delta_t**2
-            ego_trajetory.append([carla.Transform(carla.Location(ego_loc_x+delta_x,ego_loc_y,ego_loc_z)), ego_speed - delta_t*self.max_dece])
+            sample_num = int(2.0 // delta_t)
+            t_to_v0 = self._ego_speed/3.6/self.max_dece
+            for i in range(sample_num):
+
+                t = delta_t*(i+1)
+                if t <= t_to_v0:
+                    delta_x = ego_speed/3.6 * t + 1/2 * (-self.max_dece) * (t**2)
+                else:
+                    delta_x = (ego_speed/3.6)**2/(2*self.max_dece)
+                # if i == 0 and not frontal_vehicle_manager:
+                #     print(t_to_v0,delta_t,ego_speed,delta_x,max(0,ego_speed - t*self.max_dece))
+                # if not frontal_vehicle_manager:
+                #     print(ego_loc_x, ego_loc_x+delta_x)
+                ego_trajetory.append([carla.Transform(carla.Location(ego_loc_x+delta_x,ego_loc_y,ego_loc_z)),
+                                        max(0,ego_speed - t*self.max_dece)])
+            # if not frontal_vehicle_manager:
+            #     print(ego_trajetory)
             return self._local_planner.run_step(
                 [], [], [], trajectory=ego_trajetory)
-    
-    def calcu_decele(self, ego_loc,ego_spd,front_loc,front_spd,front_box):
+
+    def idm_deceleration(self,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box):
+        frontal_vehicle_manager, _ = self.v2x_manager.get_platoon_front_rear()
+        if frontal_vehicle_manager:
+            # 头车，需要找到obstacle veh
+            obstacle_veh_loc = frontal_vehicle_manager.v2x_manager.get_ego_pos().location
+            obstacle_veh_spd = frontal_vehicle_manager.v2x_manager.get_ego_speed()
+            obstacle_veh_box = frontal_vehicle_manager.vehicle.bounding_box
+            distance = compute_distance(self._ego_pos.location, obstacle_veh_loc)
+
+            # evaluation
+            self.calculate_gap(compute_distance(self._ego_pos.location, obstacle_veh_loc))
+            distance = distance - max(
+                obstacle_veh_box.extent.y,
+                obstacle_veh_box.extent.x) - max(
+                self.vehicle.bounding_box.extent.y,
+                self.vehicle.bounding_box.extent.x)
+        
+        if len(self._local_planner.get_trajectory()) > self.get_local_planner().trajectory_update_freq - 2:
+            return self._local_planner.run_step([], [], [], following=True)
+        else:
+            ego_trajetory = deque(maxlen=30)
+            ego_loc_x, ego_loc_y, ego_loc_z = \
+                self._ego_pos.location.x, \
+                self._ego_pos.location.y, \
+                self._ego_pos.location.z
+
+            # get ego speed
+            ego_speed = self._ego_speed
+            ego_trajetory.append([carla.Transform(carla.Location(ego_loc_x,ego_loc_y,ego_loc_z)),
+                                    ego_speed])
+            # # get front speed
+            # frontal_speed = obstacle_veh_spd
+
+            # # compare speed with frontal veh
+            # frontal_speedd_diff = ego_speed - frontal_speed
+
+            delta_t = self.get_local_planner().dt
+            sample_num = int(2.0 // delta_t)
+            t_to_v0 = self._ego_speed/3.6/self.max_dece
+            for i in range(sample_num):
+
+                t = delta_t*(i+1)
+                if t <= t_to_v0:
+                    delta_x = ego_speed/3.6 * t + 1/2 * (-self.max_dece) * (t**2)
+                else:
+                    delta_x = (ego_speed/3.6)**2/(2*self.max_dece)
+                # if i == 0 and not frontal_vehicle_manager:
+                #     print(t_to_v0,delta_t,ego_speed,delta_x,max(0,ego_speed - t*self.max_dece))
+                # if not frontal_vehicle_manager:
+                #     print(ego_loc_x, ego_loc_x+delta_x)
+                ego_trajetory.append([carla.Transform(carla.Location(ego_loc_x+delta_x,ego_loc_y,ego_loc_z)),
+                                        max(0,ego_speed - t*self.max_dece)])
+            # if not frontal_vehicle_manager:
+            #     print(ego_trajetory)
+            return self._local_planner.run_step(
+                [], [], [], trajectory=ego_trajetory)
+        
+
+    def calcu_decele(self,front_loc,front_spd,front_box):
         # 用于紧急情况刹车，因此不考虑后车，只考虑不碰撞
-        v_diff = ego_spd.x - front_spd.x
-        x_diff = compute_distance(ego_loc,front_loc) - self.emergency_safey_gap
+        v_diff = (self._ego_speed - front_spd)/3.6
+        ego_pos = self._ego_pos.location
+        x_diff = compute_distance(ego_pos,front_loc) - self.emergency_safey_gap
         x_diff -= max(front_box.extent.y,front_box.extent.x) - max(
             self.vehicle_manager.vehicle.bounding_box.extent.y,
-            self.vehicle_manager.bounding_box.extent.x)
+            self.vehicle_manager.vehicle.bounding_box.extent.x)
+        print(v_diff,x_diff,v_diff**2/(2*(x_diff)))
         return v_diff**2/(2*(x_diff))
 
     def check_stopping_vehicle(self):
         # 用于检查检测中的哪一辆才是那辆危险静止的车辆
         # objected_vehicles = self.vehicle_manager.safety_input['objects']['vehicles']
         obstacle_vehicles = self.obstacle_vehicles
-        ego_pos = self._ego_pos
+        ego_pos = self._ego_pos.location
         ego_speed = self._ego_speed
         have_flag = False
         nearest_veh_diff_x = 1000000
@@ -1116,14 +1200,14 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 continue
             # todo 如果横向距离足够近说明在正前方（只有在特定直线场景下成立，后续需改进）
             if abs(ego_pos.y-pos.y) <=  self.lat_thresh:
-                if nearest_veh_diff_x >= pos.x-ego_pos.x:
+                if pos.x > ego_pos.x and nearest_veh_diff_x >= pos.x-ego_pos.x:
                     nearest_veh_diff_x = pos.x-ego_pos.x
                     nearest_spd = i.get_velocity().x
                     nearest_loc = pos
                     have_flag = True
         if have_flag:
             #检查ttc阈值
-            ttc = nearest_veh_diff_x/((ego_speed.x - nearest_spd)/3.6) if ego_speed.x - nearest_spd != 0 else 1000
+            ttc = nearest_veh_diff_x/((ego_speed - nearest_spd)/3.6) if ego_speed - nearest_spd != 0 else 1000
             if ttc <= self.ttc_threshold:
                 self.front_collision = True
                 stopping_vehicle_loc = nearest_loc
@@ -1131,6 +1215,24 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 return have_flag, stopping_vehicle_loc, stopping_vehicle_spd
         return False, stopping_vehicle_loc, stopping_vehicle_spd
     
-
+    def check_dis(self):
+        obstacle_vehicles = self.obstacle_vehicles
+        nearest_veh_diff_x = 1000000
+        ego_pos = self._ego_pos.location
+        for i in obstacle_vehicles:
+            pos = i.get_location()
+            if pos.x > ego_pos.x and nearest_veh_diff_x >= pos.x-ego_pos.x:
+                nearest_veh_diff_x = pos.x-ego_pos.x
+        return nearest_veh_diff_x
+    
+    def find_front(self):
+        obstacle_vehicles = self.obstacle_vehicles
+        nearest_veh_diff_x = 1000000
+        ego_pos = self._ego_pos.location
+        for i in obstacle_vehicles:
+            pos = i.get_location()
+            if pos.x > ego_pos.x and nearest_veh_diff_x >= pos.x-ego_pos.x:
+                nearest_veh_diff_x = pos.x-ego_pos.x
+        return nearest_veh_diff_x
     
        

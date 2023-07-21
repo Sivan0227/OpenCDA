@@ -201,8 +201,7 @@ class VehicleManager(object):
                         'world': self.vehicle.get_world(),
                         'static_bev': self.map_manager.static_bev}
         self.safety_manager.update_info(self.safety_input)
-        self.emergency_collision_status = self.safety_manager.get_status()["front_collision"]
-        self.emergency_collision_status.update( self.safety_manager.get_status()['nearest_veh_info'])
+        self.emergency_collision_status = {"front_collision":self.safety_manager.get_status()["front_collision"],'nearest_veh_info':self.safety_manager.get_status()['nearest_veh_info']}
 
         # update ego position and speed to v2x manager,
         # and then v2x manager will search the nearby cavs
@@ -212,13 +211,20 @@ class VehicleManager(object):
         # pass position and speed info to controller
         self.controller.update_info(ego_pos, ego_spd)
 
-    def run_step(self, target_speed=None):
+    def run_step(self, target_speed=None,front_collision=None):
         """
         Execute one step of navigation.
         """
         # visualize the bev map if needed
+        if not front_collision:
+            front_collision = {'front_collision': False ,
+                                'nearest_veh_info':
+                                {'spd': None, 
+                                 'pos': None, 
+                                 'bounding_box': None}}
         self.map_manager.run_step()
-        target_speed, target_pos = self.agent.run_step(target_speed)
+        target_speed, target_pos = self.agent.run_step(target_speed,front_collision)
+        # print(target_speed)
         control = self.controller.run_step(target_speed, target_pos)
 
         # dump data

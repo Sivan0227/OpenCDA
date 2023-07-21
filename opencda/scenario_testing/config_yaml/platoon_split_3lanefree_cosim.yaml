@@ -63,7 +63,7 @@ scenario:
           behavior:
             local_planner:
               debug_trajectory: true
-              debug: false
+              debug: true
         - name: cav2
           spawn_position: [-360, 8.3, 0.3, 0, 0, 0]
         - name: cav3

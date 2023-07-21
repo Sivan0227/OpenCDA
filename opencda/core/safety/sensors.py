@@ -96,13 +96,13 @@ class EmergencyDetector(object):
 
     def __init__(self, params):
         self.front_collision = False
-        self.nearest_veh_info = {} #pos spd
+        self.nearest_veh_info = {"spd":None,"pos":None,"bounding_box":None} #pos spd
         self.bounding_box = {}
         self._lat_threshold = params['lat_thresh']
         self._ttc_threshold = params['ttc_thresh']
 
     def return_status(self):
-        return {'front_collision': self.front_collision,'nearest_veh_info':self.nearest_veh_info,"bounding_box":self.bounding_box}
+        return {'front_collision': self.front_collision,'nearest_veh_info':self.nearest_veh_info}
 
     def tick(self, data_dict):
         objected_vehicles = data_dict['objects']['vehicles']
@@ -113,23 +113,33 @@ class EmergencyDetector(object):
         nearest_spd = -1
         for i in objected_vehicles:
             pos = i.get_location()
-            # 如果横向距离足够近说明在正前方（只有在特定直线场景下成立，后续需改进）
+            # todo 如果横向距离足够近说明在正前方（只有在特定直线场景下成立，后续需改进）
             if abs(ego_pos.y-pos.y) <=  self._lat_threshold:
-                if nearest_veh_dis_x >= pos.x-ego_pos.x:
+                # print("----->ego_pos.y,pos.y",ego_pos.y,pos.y)
+                if pos.x > ego_pos.x and  nearest_veh_dis_x >= pos.x-ego_pos.x:
                     nearest_veh_dis_x = pos.x-ego_pos.x
+                    # print("------>",pos.x,ego_pos.x,nearest_veh_dis_x)
                     nearest_spd = i.get_velocity().x
                     nearest_loc = pos
                     nearest_bounding_box = i.get_bounding_box()
                     have_flag = True
         if have_flag:
             #检查ttc阈值
-            ttc = nearest_veh_dis_x/((data_dict['ego_speed'].x - nearest_spd)/3.6) if data_dict['ego_speed'].x - nearest_spd != 0 else 1000
-            if ttc <= self._ttc_threshold:
+            # print(nearest_veh_dis_x,data_dict['ego_speed'],nearest_spd)
+            ttc = nearest_veh_dis_x/((data_dict['ego_speed'] - nearest_spd)/3.6) if data_dict['ego_speed'] - nearest_spd != 0 else 1000
+            if 0 < ttc <= self._ttc_threshold:
                 self.front_collision = True
                 self.nearest_veh_info['pos'] = nearest_loc
                 self.nearest_veh_info['spd'] = nearest_spd
                 self.nearest_veh_info['bounding_box'] = nearest_bounding_box
-
+            else:
+                self.front_collision = False
+                self.nearest_veh_info = {"spd":None,"pos":None,"bounding_box":None}
+        else:
+            self.front_collision = False
+            self.nearest_veh_info = {"spd":None,"pos":None,"bounding_box":None}
+        if self.front_collision:
+            print(nearest_loc.x,nearest_spd,ttc,self._ttc_threshold)
     def destroy(self) -> None:
         """
         Clear collision sensor in Carla world.

@@ -43,9 +43,9 @@ class SafetyManager:
                 if val == True:
                     print_flag = True
                     break
-            if print_flag:
-                print("Safety Warning from the safety manager:")
-                print(status_dict)
+            # if print_flag:
+            #     print("Safety Warning from the safety manager:")
+            #     print(status_dict)
         self.status_dict = status_dict
 
     def get_status(self) -> dict:

@@ -106,7 +106,7 @@ vehicle_base:
       col_thresh: 1
     emergency_detector: # emergency split
       lat_thresh: 1
-      ttc_thresh: 5
+      ttc_thresh: 2
     stuck_dector:
       len_thresh: 500
       speed_thresh: 0.5
@@ -131,26 +131,26 @@ vehicle_base:
       trajectory_update_freq: 15 # used to control trajectory points updating frequency
       waypoint_update_freq: 9 # used to control waypoint updating frequency
       min_dist: 3 # used to pop out the waypoints too close to current location
-      trajectory_dt: 0.20 # for every dt seconds, we sample a trajectory point from the trajectory path as next goal state
-      debug: true # whether to draw future/history waypoints
-      debug_trajectory: true # whether to draw the trajectory points and path
+      trajectory_dt: 0.25 # for every dt seconds, we sample a trajectory point from the trajectory path as next goal state
+      debug: false # whether to draw future/history waypoints
+      debug_trajectory: false # whether to draw the trajectory points and path
 
   controller:
     type: pid_controller # this has to be exactly the same name as the controller py file
     args:
       lat:
-        k_p: 0.75
-        k_d: 0.02
-        k_i: 0.4
+        k_p: 0.75  # 0.75
+        k_d: 0.02  # 0.02
+        k_i: 0.4  # 0.4
       lon:
-        k_p: 0.37
-        k_d: 0.024
-        k_i: 0.032
+        k_p: 0.37 # 0.37
+        k_d: 0.024 # 0.024
+        k_i: 0.032 # 0.032
       dynamic: false # whether use dynamic pid setting
       dt: ${world.fixed_delta_seconds} # this should be equal to your simulation time-step
-      max_brake: 4.5  # 1
-      max_throttle: 3 # 1
-      max_steering: 1 # 0.3
+      max_brake: 1  # 1
+      max_throttle: 1 # 1
+      max_steering: 0.3 # 0.3
   v2x:  # communication related
     enabled: true
     communication_range: 35
@@ -175,11 +175,13 @@ carla_traffic_manager:
 
 # define the platoon basic characteristics
 platoon_base:
+  dec_algo: hard_code # hard code idm
   max_capacity: 10
   inter_gap: 0.6 # desired time gap
   emergency_safey_gap: 1 # 最小刹车预留距离m
   max_dece: 4.5
   lat_thresh: 1
+  ttc_threshold: 2
   open_gap: 1.2 # open gap
   warm_up_speed: 55 # required speed before cooperative merging
   change_leader_speed: true # whether to assign leader multiple speed to follow

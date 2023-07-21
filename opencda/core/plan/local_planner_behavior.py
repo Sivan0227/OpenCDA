@@ -113,6 +113,7 @@ class LocalPlanner(object):
 
         # trajectory sampling rate
         self.dt = config_yaml['trajectory_dt']
+        # print("----------------------------->",self.dt)
 
         # used to identify whether road is potentially curved
         self.potential_curved_road = False
@@ -357,6 +358,7 @@ class LocalPlanner(object):
         s = np.arange(diff_s, sp.s[-1], ds)
 
         self._long_plan_debug = []
+        # print("--------------------------->")
         # we only need the interpolation points until next waypoint
         for (i, i_s) in enumerate(s):
             ix, iy = sp.calc_position(i_s)
@@ -606,6 +608,8 @@ class LocalPlanner(object):
         self.target_waypoint, self._target_speed = \
             self._trajectory_buffer[min(1, len(self._trajectory_buffer) - 1)]
 
+        # print("self._trajectory_buffer",self._trajectory_buffer)
+        # print(self.target_waypoint, self._target_speed)
         # Purge the queue of obsolete waypoints
         vehicle_transform = self._ego_pos
         self.pop_buffer(vehicle_transform)
@@ -617,21 +621,21 @@ class LocalPlanner(object):
                                   size=0.05,
                                   lt=0.1)
             # draw_trajetory_points(self._vehicle.get_world(),
-            # self._trajectory_buffer, size=0.1, arrow_size=0.2, z=0.1, lt=0.1)
+            # self._trajectory_buffer, size=0.1, arrow_size=0.2, z=0.1, lt=0.1,color=carla.Color(0, 255, 0))
 
         if self.debug:
             draw_trajetory_points(self._vehicle.get_world(),
                                   self._waypoint_buffer,
                                   z=0.1,
                                   size=0.1,
-                                  color=carla.Color(0, 0, 255),
+                                  color=carla.Color(255, 0, 0),
                                   lt=0.2)
-            draw_trajetory_points(self._vehicle.get_world(),
-                                  self._history_buffer,
-                                  z=0.1,
-                                  size=0.1,
-                                  color=carla.Color(255, 0, 255),
-                                  lt=0.2)
+            # draw_trajetory_points(self._vehicle.get_world(),
+            #                       self._history_buffer,
+            #                       z=0.1,
+            #                       size=0.1,
+            #                       color=carla.Color(255, 0, 255),
+            #                       lt=0.2)
 
         return self._target_speed, \
                self.target_waypoint.transform.location if hasattr(

@@ -117,10 +117,10 @@ class Controller:
         -------
         acceleration : float
             Desired acceleration value for the current step
-            to achieve target speed.
+            to achieve target sped.
 
         """
-        error = target_speed - self.current_speed
+        error =( target_speed - self.current_speed)/2
         self._lat_ebuffer.append(error)
 
         if len(self._lat_ebuffer) >= 2:
@@ -129,7 +129,9 @@ class Controller:
         else:
             _de = 0.0
             _ie = 0.0
-
+        # print(error,(self._lat_k_p * error) +
+        #                (self._lat_k_d * _de) +
+        #                (self._lat_k_i * _ie))
         return np.clip((self._lat_k_p * error) +
                        (self._lat_k_d * _de) +
                        (self._lat_k_i * _ie),
@@ -220,7 +222,8 @@ class Controller:
         else:
             control.throttle = 0.0
             control.brake = min(abs(acceleration), self.max_brake)
-
+        # print("break----->",)
+        # print("acc =",acceleration,"break=",control.brake)
         # Steering regulation: changes cannot happen abruptly, can't steer too
         # much.
         if current_steering > self.past_steering + 0.2:
