@@ -1159,10 +1159,10 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             acc = abs((self._ego_speed/3.6 * delta_v / (2*expected_dis))**2/self.cftb_dece)
             # print("------------>",acc)
             acc = min(acc,self.max_dece)
-            print("-------------->",self._ego_speed,
-                  compute_distance(self._ego_pos.location, obstacle_veh_loc),
-                  expected_dis,
-                  acc)
+            # print("-------------->",self._ego_speed,
+            #       compute_distance(self._ego_pos.location, obstacle_veh_loc),
+            #       expected_dis,
+            #       acc)
             # print(acc)
         elif frontal_vehicle_manager.agent.v2x_manager.get_platoon_status() in [FSM.EMERGENCY_LANE_CHANGING,
                                                                                  FSM.LEADER_LANE_CHANGING]:
@@ -1274,13 +1274,13 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                                         max(0,ego_speed - (t*acc)*3.6)])
                 if i == 0:
                     super().set_next_spd(max(0,ego_speed - (t*acc)*3.6))
-                if i == 0:
-                        print("ego_speed",ego_speed,"traget speed",max(0,ego_speed - t*acc*3.6))
-                        print(compute_distance(self._ego_pos.location, obstacle_veh_loc)-(max(
-                            obstacle_veh_box.extent.y,
-                            obstacle_veh_box.extent.x) + max(
-                            self.vehicle.bounding_box.extent.y,
-                            self.vehicle.bounding_box.extent.x)),"ego_x",ego_loc_x,"target x", ego_loc_x+delta_x)
+                # if i == 0:
+                #         print("ego_speed",ego_speed,"traget speed",max(0,ego_speed - t*acc*3.6))
+                #         print(compute_distance(self._ego_pos.location, obstacle_veh_loc)-(max(
+                #             obstacle_veh_box.extent.y,
+                #             obstacle_veh_box.extent.x) + max(
+                #             self.vehicle.bounding_box.extent.y,
+                #             self.vehicle.bounding_box.extent.x)),"ego_x",ego_loc_x,"target x", ego_loc_x+delta_x)
             return self._local_planner.run_step(
                 [], [], [], trajectory=ego_trajetory)
         

@@ -205,13 +205,7 @@ class Controller:
         # control class for carla vehicle
         control = carla.VehicleControl()
 
-        # emergency stop
-        # if waypoint is None:
-        #     control.steer = 0.0
-        #     control.throttle = 0.0
-        #     control.brake = 1.0
-        #     control.hand_brake = False
-        #     return control
+
         if target_speed == 0 or waypoint is None:
             control.steer = 0.0
             control.throttle = 0.0
@@ -231,7 +225,7 @@ class Controller:
             if target_speed < 6:
                 control.brake = 0
         # print("break----->",)
-        print(self.current_speed,"acc =",acceleration,"break=",control.brake)
+        # print(self.current_speed,"acc =",acceleration,"break=",control.brake)
         # Steering regulation: changes cannot happen abruptly, can't steer too
         # much.
         if current_steering > self.past_steering + 0.2:
