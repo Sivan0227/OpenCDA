@@ -7,7 +7,7 @@ description: |-
 world:
   sync_mode: true
   client_port: 2000
-  fixed_delta_seconds: 0.05
+  fixed_delta_seconds: 0.1
   seed: 11 # seed for numpy and random
   weather:
     sun_altitude_angle: 15 # 90 is the midday and -90 is the midnight
@@ -159,7 +159,7 @@ vehicle_base:
 # define the background traffic control by carla
 carla_traffic_manager:
   sync_mode: true # has to be same as the world setting
-  global_distance: 5 # the minimum distance in meters that vehicles have to keep with the rest
+  global_distance: 2 # the minimum distance in meters that vehicles have to keep with the rest
   # Sets the difference the vehicle's intended speed and its current speed limit.
   #  Carla default speed is 30 km/h, so -100 represents 60 km/h,
   # and 20 represents 24 km/h
@@ -180,7 +180,7 @@ platoon_base:
   inter_gap: 0.6 # desired time gap
   emergency_safey_gap: 2 # 最小刹车预留距离m
   cftb_dece : 3 # comfortable deceleration
-  max_dece: 7
+  max_dece: 10
   lat_thresh: 1
   ttc_threshold: 2
   open_gap: 1.2 # open gap

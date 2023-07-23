@@ -120,7 +120,7 @@ class Controller:
             to achieve target sped.
 
         """
-        error =( target_speed - self.current_speed)/2
+        error =( target_speed - self.current_speed)/6.1
         self._lat_ebuffer.append(error)
 
         if len(self._lat_ebuffer) >= 2:
@@ -206,6 +206,12 @@ class Controller:
         control = carla.VehicleControl()
 
         # emergency stop
+        # if waypoint is None:
+        #     control.steer = 0.0
+        #     control.throttle = 0.0
+        #     control.brake = 1.0
+        #     control.hand_brake = False
+        #     return control
         if target_speed == 0 or waypoint is None:
             control.steer = 0.0
             control.throttle = 0.0
@@ -222,8 +228,10 @@ class Controller:
         else:
             control.throttle = 0.0
             control.brake = min(abs(acceleration), self.max_brake)
+            if target_speed < 6:
+                control.brake = 0
         # print("break----->",)
-        # print("acc =",acceleration,"break=",control.brake)
+        print(self.current_speed,"acc =",acceleration,"break=",control.brake)
         # Steering regulation: changes cannot happen abruptly, can't steer too
         # much.
         if current_steering > self.past_steering + 0.2:

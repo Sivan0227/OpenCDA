@@ -223,9 +223,9 @@ class VehicleManager(object):
                                  'pos': None, 
                                  'bounding_box': None}}
         self.map_manager.run_step()
-        target_speed, target_pos = self.agent.run_step(target_speed,front_collision)
-        # print(target_speed)
+        target_speed, target_pos = self.agent.run_step(target_speed,front_collision)        
         control = self.controller.run_step(target_speed, target_pos)
+        print("target_speed",target_speed,"brake",control.brake)
 
         # dump data
         if self.data_dumper:

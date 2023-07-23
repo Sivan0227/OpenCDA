@@ -90,6 +90,7 @@ class BehaviorAgent(object):
         self._ego_pos = None
         self._ego_speed = 0.0
         self._ego_dec = 0.0
+        self._next_spd = 0.0
         self._map = carla_map
 
         # speed related, check yaml file to see the meaning
@@ -297,6 +298,10 @@ class BehaviorAgent(object):
 
     def set_dece(self,dece):
         self._ego_dec = dece
+
+    def set_next_spd(self,spd):
+        self._next_spd = spd
+
     
     def get_local_planner(self):
         """
