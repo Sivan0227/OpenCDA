@@ -97,6 +97,10 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         self.dec_algo = platoon_yaml['dec_algo']
         self.cftb_dece = platoon_yaml['cftb_dece']
 
+        self.emgc_lc_time = platoon_yaml['emgc_lc_time']
+
+        self.lane_choice = "right"
+
         # self.last_platoon = self.v2x_manager.get_platoon_last()
         # self.last_platoon_speed = self.last_platoon.agent._ego_speed
 
@@ -302,8 +306,16 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         if status == FSM.EMERGENCY_DECELERATING:
             return self.run_step_emergency_deceleration(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
 
+        # case9: 前方紧急，头车需减速停车
+        if status in [FSM.LEADER_LANE_CHANGING, FSM.EMERGENCY_LANE_CHANGING]:
+            target_speed, target_waypoint, new_status =  self.run_step_emergency_changing(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
+            if new_status == FSM.LANE_CHANGING_FINISH:
+                self.lane_changing_finish_manager()
+            else:
+                return target_speed, target_waypoint
 
-
+        if status == FSM.SINGLE:
+            return super().run_step(target_speed, collision_detector_enabled)
     def update_information(self, ego_pos, ego_speed, objects):
         """
         Update the perception and localization
@@ -1353,5 +1365,132 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                     nearest_veh_diff_x = pos.x-ego_pos.x
                     flag = i
         return flag
+    
+    def run_step_emergency_changing(self):
+        # 设置紧急换道时间，如3s
+        # 计算3s后的同车道位置，位移至左右车道位置
+        # todo 查看左右车道位置之间是否有车，有车则不选择
+        # 一开始选右，接下来选左，如此交替
+        # 设置目的地
+        # 开始换道
+        # 分离cav独立
+
+        # 设置紧急换道时间，如2s
+        lane_change_t = self.emgc_lc_time
+        # 计算2s后的同车道位置，位移至左右车道位置
+        ego_vehicle_loc = self._ego_pos.location
+        ego_wpt = self._map.get_waypoint(ego_vehicle_loc)
+        ego_vehicle_lane = ego_wpt.lane_id
+        ego_vehicle_yaw = self._ego_pos.rotation.yaw
+
+        platooning_manager, _ = self.vehicle_manager.v2x_manager.get_platoon_manager()
+        platoon_destination = platooning_manager.destination
+        last_member_vm = platooning_manager.vehicle_manager_list[-1]
+
+        last_member_lane_id = self._map.get_waypoint(last_member_vm.location).lane_id
+
+        if not self.vehicle_manager.lane_choice:
+            if ego_vehicle_lane != last_member_lane_id:
+                # 说明已经到另一个车道
+                if ego_vehicle_yaw < 2:
+                    (*super().run_step(self.tailgate_speed), FSM.LANE_CHANGING_FINISH)
+            else:
+                # 说明还没到另一个车道
+                if self.vehicle_manager.lane_choice == "right":
+                    lane_wpt = ego_wpt.next(
+                        max(lane_change_t * self._ego_speed / 3.6, 5))[0].get_right_lane()
+                else:
+                    lane_wpt = ego_wpt.next(
+                        max(lane_change_t * self._ego_speed / 3.6, 5))[0].get_left_lane()
+                self.set_destination(
+                        lane_wpt.transform.location,
+                        platoon_destination,
+                        clean=True,
+                        clean_history=True)
+
+        else:
+            # below：第一次选择车道
+
+            # distance, angle = \
+            #     cal_distance_angle(
+            #         frontal_vehicle_manager.v2x_manager.get_ego_pos().location,
+            #         ego_vehicle_loc, ego_vehicle_yaw)
+
+            left_wpt = ego_wpt.next(
+                max(lane_change_t * self._ego_speed / 3.6, 5))[0].get_left_lane()
+            right_wpt = ego_wpt.next(
+                max(lane_change_t * self._ego_speed / 3.6, 5))[0].get_right_lane()
+
+            # todo 补充遮挡逻辑
+
+            # vehicle_blocking_status = False
+            # for vehicle in self.obstacle_vehicles:
+            #     vehicle_blocking_status = vehicle_blocking_status or \
+            #                               self._collision_check.is_in_range(
+            #                                   self._ego_pos,
+            #                                   frontal_vehicle,
+            #                                   vehicle,
+            #                                   self._map)
+
+            if not left_wpt and not right_wpt:
+                pass
+            # 一开始选右，接下来选左，如此交替
+            # if no right lane
+            if not right_wpt:
+                print('take left lane')
+                self.set_destination(
+                    left_wpt.transform.location,
+                    platoon_destination,
+                    clean=True,
+                    clean_history=True)
+                platooning_manager.set_lane_choice("right") 
+                self.vehicle_manager.set_lane_choice("left")
+            # if no left lane available
+            elif not left_wpt:
+                print('take right lane')
+                self.set_destination(
+                    right_wpt.transform.location,
+                    platoon_destination,
+                    clean=True,
+                    clean_history=True)
+                platooning_manager.set_lane_choice("left") 
+                self.vehicle_manager.set_lane_choice("right")
+            elif platooning_manager.lane_choice == "right":
+                print('take right lane')
+                self.set_destination(
+                    right_wpt.transform.location,
+                    platoon_destination,
+                    clean=True,
+                    clean_history=True)
+                platooning_manager.set_lane_choice("left") 
+                self.vehicle_manager.set_lane_choice("right")
+            else:
+                print('take left lane')
+                self.set_destination(
+                    left_wpt.transform.location,
+                    platoon_destination,
+                    clean=True,
+                    clean_history=True)
+                platooning_manager.set_lane_choice("right") 
+                self.vehicle_manager.set_lane_choice("left")
+        
+        return (*super().run_step(2*self._ego_speed), FSM.EMERGENCY_LANE_CHANGING)
+
+    def lane_changing_finish_manager(self):
+        """
+        Called when a joining is finish to update the platoon manager list.
+
+        Parameters
+        ----------
+        insert_vehicle : string
+            indicate use the front or rear vehicle index to update
+            the platoon manager list.
+        """
+        self.v2x_manager.set_platoon_status(FSM.SINGLE)
+        platoon_manger, index = \
+                self.vehicle_manager.v2x_manager.get_platoon_manager()
+        platoon_manger.del_member(self.vehicle_manager,index,leader =True if index == 0 else False)
+
+        platoon_manger.update_member_order()
     
        

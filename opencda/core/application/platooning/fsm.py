@@ -46,6 +46,9 @@ class FSM(Enum):
         The vehicle is changing the lane because of the emergency collision
     EMERGENCY_DECELERATING: int
         The vehicle is decelerating because of the emergency collision
+    LANE_CHANGING_FINISH : int
+
+    SINGLE: int
     
     """
     SEARCHING = 0
@@ -63,4 +66,6 @@ class FSM(Enum):
     LEADER_LANE_CHANGING = 12
     EMERGENCY_DECELERATING = 13
     EMERGENCY_LANE_CHANGING = 14
+    LANE_CHANGING_FINISH = 15
+    SINGLE = 16
 

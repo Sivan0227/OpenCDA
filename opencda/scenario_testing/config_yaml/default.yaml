@@ -184,6 +184,7 @@ platoon_base:
   lat_thresh: 1
   ttc_threshold: 2
   open_gap: 1.2 # open gap
+  emgc_lc_time: 3 # s
   warm_up_speed: 55 # required speed before cooperative merging
   change_leader_speed: true # whether to assign leader multiple speed to follow
   leader_speeds_profile: [ 85, 95 ] # different speed for leader to follow

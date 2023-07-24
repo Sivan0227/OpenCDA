@@ -81,6 +81,12 @@ def run_scenario(opt, scenario_params):
                 single_cav.update_info()
                 control = single_cav.run_step()
                 single_cav.vehicle.apply_control(control)
+            
+            for platoon in platoon_list:
+                if platoon.split_vehicle_manager_list:
+                    for i in platoon.split_vehicle_manager_list:
+                        single_cav_list.append(i)
+                    platoon.split_vehicle_manager_list = []
 
     finally:
         eval_manager.evaluate()

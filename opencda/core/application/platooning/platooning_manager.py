@@ -51,6 +51,7 @@ class PlatooningManager(object):
         self.pmid = str(uuid.uuid1())
 
         self.vehicle_manager_list = []
+        self.split_vehicle_manager_list = []
         self.maximum_capacity = config_yaml['max_capacity']
 
         self.destination = None
@@ -66,6 +67,8 @@ class PlatooningManager(object):
         self.origin_leader_dece_speed = 0
         self.recover_dece_speed_counter = 0
 
+        self.lane_choice = "right"
+
         cav_world.update_platooning(self)
         self.cav_world = weakref.ref(cav_world)()
 
@@ -74,6 +77,9 @@ class PlatooningManager(object):
                                 {'spd': None, 
                                  'pos': None, 
                                  'bounding_box': None}}
+
+    def set_labe_choice(self,lane_choice):
+        self.lane_choice = lane_choice
 
     def set_lead(self, vehicle_manager):
         """
@@ -130,6 +136,17 @@ class PlatooningManager(object):
                                                 platooning_object=self,
                                                 platooning_id=self.pmid,
                                                 leader=lead)
+    
+    def del_member(self, vehicle_manager, index, lead=False):
+
+        if lead:
+            vehicle_manager.v2x_manager.platooning_plugin.set_leader(False)
+            rear_vm = vehicle_manager_list[index+1]
+            rear_vm.v2x_manager.platooning_plugin.set_leader(True)
+        del self.vehicle_manager_list[index]
+        split_vehicle_manager_list.append(vehicle_manager)
+
+
 
     def cal_center_loc(self):
         """

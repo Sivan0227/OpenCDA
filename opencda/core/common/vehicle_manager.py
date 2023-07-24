@@ -95,6 +95,8 @@ class VehicleManager(object):
         control_config = config_yaml['controller']
         v2x_config = config_yaml['v2x']
 
+        self.lane_choice = None
+
         # v2x module
         self.v2x_manager = V2XManager(cav_world, v2x_config, self.vid)
         # localization module
@@ -146,6 +148,10 @@ class VehicleManager(object):
                         'world': None,
                         'static_bev': None}
 
+    
+    def set_lane_choice(self,lane_choice):
+        self.lane_choice = lane_choice
+    
     def set_destination(
             self,
             start_location,

@@ -154,6 +154,9 @@ class PlatooningPlugin(object):
         else:
             self.set_status(FSM.MAINTINING)
 
+    def set_leader(self,leader):
+        self.leader = leader
+    
     def set_status(self, status):
         """
         Set FSM status
