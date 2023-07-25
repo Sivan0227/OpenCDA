@@ -50,6 +50,8 @@ class FSM(Enum):
 
     SINGLE: int
     
+    WAITING_LANE_CHANGING : int
+    
     """
     SEARCHING = 0
     OPEN_GAP = 1
@@ -68,4 +70,5 @@ class FSM(Enum):
     EMERGENCY_LANE_CHANGING = 14
     LANE_CHANGING_FINISH = 15
     SINGLE = 16
+    WAITING_LANE_CHANGING = 17
 

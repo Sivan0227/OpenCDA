@@ -127,7 +127,9 @@ class EmergencyDetector(object):
             #检查ttc阈值
             # print(nearest_veh_dis_x,data_dict['ego_speed'],nearest_spd)
             ttc = nearest_veh_dis_x/((data_dict['ego_speed'] - nearest_spd)/3.6) if data_dict['ego_speed'] - nearest_spd != 0 else 1000
+            # print("---->ttc",ttc,nearest_spd)
             if 0 < ttc <= self._ttc_threshold:
+                # print("collision")
                 self.front_collision = True
                 self.nearest_veh_info['pos'] = nearest_loc
                 self.nearest_veh_info['spd'] = nearest_spd

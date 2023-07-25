@@ -15,6 +15,7 @@ from opencda.core.common.cav_world import CavWorld
 from opencda.scenario_testing.evaluations.evaluate_manager import \
     EvaluationManager
 from opencda.scenario_testing.utils.yaml_utils import add_current_time
+from opencda.core.application.platooning.fsm import FSM
 
 
 def run_scenario(opt, scenario_params):
@@ -59,7 +60,7 @@ def run_scenario(opt, scenario_params):
                               current_time=scenario_params['current_time'])
 
         spectator = scenario_manager.world.get_spectator()
-        spectator_vehicle = platoon_list[0].vehicle_manager_list[1].vehicle
+        spectator_vehicle = platoon_list[0].vehicle_manager_list[-3].vehicle
 
         while True:
             # simulation tick
@@ -67,26 +68,37 @@ def run_scenario(opt, scenario_params):
 
             transform = spectator_vehicle.get_transform()
             spectator.set_transform(carla.Transform(transform.location +
-                                                    carla.Location(z=80),
+                                                    carla.Location(z=140),
                                                     carla.Rotation(pitch=-90)))
 
             for platoon in platoon_list:
-                platoon.update_information()
-                platoon.run_step()
+                if platoon.vehicle_manager_list:
+                    platoon.update_information()
+                    platoon.run_step()
 
             for i, single_cav in enumerate(single_cav_list):
                 if single_cav.v2x_manager.in_platoon():
                     single_cav_list.pop(i)
-
                 single_cav.update_info()
                 control = single_cav.run_step()
                 single_cav.vehicle.apply_control(control)
-            
+
             for platoon in platoon_list:
                 if platoon.split_vehicle_manager_list:
-                    for i in platoon.split_vehicle_manager_list:
-                        single_cav_list.append(i)
+                    # print(platoon.split_vehicle_manager_list)
+                    # print(platoon.vehicle_manager_list)
+                    for i in sorted(platoon.split_vehicle_manager_list,key = (lambda x: x[0]),reverse = True):
+                        # print(i[1],i[0])
+                        single_cav_list.append(i[1])
+                        platoon.del_member(i[1],i[0])
+                        i[1].v2x_manager.set_platoon_status(FSM.SINGLE)
                     platoon.split_vehicle_manager_list = []
+                for i in platoon.vehicle_manager_list:
+                    print("platoon",i.v2x_manager.platooning_plugin.status)
+                for i in single_cav_list:
+                    print("single",i.v2x_manager.platooning_plugin.status)
+            print("--->end")
+                    
 
     finally:
         eval_manager.evaluate()

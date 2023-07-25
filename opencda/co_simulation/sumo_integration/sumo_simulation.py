@@ -424,6 +424,7 @@ class SumoSimulation(object):
         actor_id = 'carla' + str(self._sequential_id)
         try:
             traci.vehicle.add(actor_id, 'carla_route', typeID=type_id)
+            traci.vehicle.setLaneChangeMode(actor_id,0b000000000000)
         except traci.exceptions.TraCIException as error:
             logging.error('Spawn sumo actor failed: %s', error)
             return INVALID_ACTOR_ID
@@ -470,6 +471,7 @@ class SumoSimulation(object):
         yaw = transform.rotation.yaw
 
         traci.vehicle.moveToXY(vehicle_id, "", 0, loc_x, loc_y, angle=yaw, keepRoute=2)
+        traci.vehicle.setLaneChangeMode(vehicle_id,0b000000000000)
         if signals is not None:
             traci.vehicle.setSignals(vehicle_id, signals)
         return True

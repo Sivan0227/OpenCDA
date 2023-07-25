@@ -120,7 +120,7 @@ class Controller:
             to achieve target sped.
 
         """
-        error =( target_speed - self.current_speed)/6.1
+        error =( target_speed - self.current_speed)/6
         self._lat_ebuffer.append(error)
 
         if len(self._lat_ebuffer) >= 2:
@@ -172,7 +172,7 @@ class Controller:
         if _cross[2] < 0:
             _dot *= -1.0
 
-        self._lon_ebuffer.append(_dot)
+        self._lon_ebuffer.append(_dot/3.6)
         if len(self._lon_ebuffer) >= 2:
             _de = (self._lon_ebuffer[-1] - self._lon_ebuffer[-2]) / self.dt
             _ie = sum(self._lon_ebuffer) * self.dt
@@ -222,8 +222,8 @@ class Controller:
         else:
             control.throttle = 0.0
             control.brake = min(abs(acceleration), self.max_brake)
-            if target_speed < 6:
-                control.brake = 0
+            # if target_speed < 6:
+            #     control.brake = 0
         # print("break----->",)
         # print(self.current_speed,"acc =",acceleration,"break=",control.brake)
         # Steering regulation: changes cannot happen abruptly, can't steer too

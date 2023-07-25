@@ -198,6 +198,7 @@ class V2XManager(object):
             Indicate whether this cav is a leader in platoon.
 
         """
+        # print("----------------------------------->")
         self.platooning_plugin.set_platoon(
             in_id, platooning_object, platooning_id, leader)
 
@@ -334,11 +335,24 @@ class V2XManager(object):
         return self.platooning_plugin.leader
     
     def check_in_platoon(self,pos,needed_check_vm):
-        while needed_check_vm.get_platoon_front_rear()[0]:
-            vm = needed_check_vm.get_platoon_front_rear()[0]
-            loc = vm.get_ego_pos().location
-            if pos.x == loc.x and pos.y == loc.y:
+        while needed_check_vm.v2x_manager.get_platoon_front_rear()[0]:
+            vm = needed_check_vm.v2x_manager.get_platoon_front_rear()[0]
+            loc = vm.v2x_manager.get_ego_pos().location
+            if abs(pos.x - loc.x) <= 1 and (pos.y - loc.y)<= 1:
                 return True
             needed_check_vm = vm
         return False
+    
+    def inform_rear_veh_collision(self,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box):
+        rear_vm = self.platooning_plugin.rear_vechile
+        if rear_vm:
+            rear_vm.obstacle_veh_loc = obstacle_veh_loc
+            rear_vm.obstacle_veh_spd = obstacle_veh_spd
+            rear_vm.obstacle_veh_box = obstacle_veh_box
+            if obstacle_veh_loc:
+                rear_vm.informed = True
+            else:
+                rear_vm.informed = False
+
+
 

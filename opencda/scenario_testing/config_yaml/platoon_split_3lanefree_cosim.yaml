@@ -66,14 +66,63 @@ scenario:
               debug: true
         - name: cav2
           spawn_position: [-360, 8.3, 0.3, 0, 0, 0]
+          perception:
+            camera:
+              visualize: 1 # how many camera images need to be visualized. 0 means no visualization for camera
+              num: 1 # how many cameras are mounted on the vehicle. Maximum 3(frontal, left and right cameras)
+              # relative positions (x,y,z,yaw) of the camera. len(positions) should be equal to camera num
+              positions:
+                - [2.5, 0, 1.0, 0]
+            lidar:
+              visualize: true
         - name: cav3
           spawn_position: [-370, 8.3, 0.3, 0, 0, 0]
+          perception:
+            camera:
+              visualize: 1 # how many camera images need to be visualized. 0 means no visualization for camera
+              num: 1 # how many cameras are mounted on the vehicle. Maximum 3(frontal, left and right cameras)
+              # relative positions (x,y,z,yaw) of the camera. len(positions) should be equal to camera num
+              positions:
+                - [2.5, 0, 1.0, 0]
+            lidar:
+              visualize: true
         - name: cav4
           spawn_position: [-380, 8.3, 0.3, 0, 0, 0]
+          perception:
+            camera:
+              visualize: 1 # how many camera images need to be visualized. 0 means no visualization for camera
+              num: 1 # how many cameras are mounted on the vehicle. Maximum 3(frontal, left and right cameras)
+              # relative positions (x,y,z,yaw) of the camera. len(positions) should be equal to camera num
+              positions:
+                - [2.5, 0, 1.0, 0]
+            lidar:
+              visualize: true
         - name: cav5
           spawn_position: [-390, 8.3, 0.3, 0, 0, 0]
+          perception:
+            camera:
+              visualize: 1 # how many camera images need to be visualized. 0 means no visualization for camera
+              num: 1 # how many cameras are mounted on the vehicle. Maximum 3(frontal, left and right cameras)
+              # relative positions (x,y,z,yaw) of the camera. len(positions) should be equal to camera num
+              positions:
+                - [2.5, 0, 1.0, 0]
+            lidar:
+              visualize: true
+          # behavior:
+          #   local_planner:
+          #     debug_trajectory: true
+          #     debug: true
         - name: cav6
           spawn_position: [-400, 8.3, 0.3, 0, 0, 0]
+          perception:
+            camera:
+              visualize: 1 # how many camera images need to be visualized. 0 means no visualization for camera
+              num: 1 # how many cameras are mounted on the vehicle. Maximum 3(frontal, left and right cameras)
+              # relative positions (x,y,z,yaw) of the camera. len(positions) should be equal to camera num
+              positions:
+                - [2.5, 0, 1.0, 0]
+            lidar:
+              visualize: true
   # single_cav_list: # this is for merging vehicle or single cav without v2x
   #   - name: single_cav
   #     spawn_position: [-380, 4.8, 0.3, 0, 0, 0]

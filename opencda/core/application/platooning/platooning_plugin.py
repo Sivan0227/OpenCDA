@@ -133,7 +133,9 @@ class PlatooningPlugin(object):
             Boolean indicator of the platoon leader status.
         """
         if in_id is None:
-            if not self.cda_enabled:
+            if self.status == FSM.SINGLE:
+                return
+            elif not self.cda_enabled:
                 self.set_status(FSM.DISABLE)
                 warnings.warn(
                     "CDA feature is disabled, can not activate platooning"
@@ -147,12 +149,16 @@ class PlatooningPlugin(object):
         if platooning_id:
             self.platooning_id = platooning_id
 
-        self.in_id = in_id
+        self.in_id = in_id if self.status != FSM.SINGLE else None
         if leader:
             self.leader = leader
-            self.set_status(FSM.LEADING_MODE)
+            # print("--->",self.status)
+            if self.status not in [FSM.EMERGENCY_DECELERATING,FSM.EMERGENCY_LANE_CHANGING,FSM.SINGLE,FSM.WAITING_LANE_CHANGING]:
+                self.set_status(FSM.LEADING_MODE)
+            # print(print("--->",self.status))
         else:
-            self.set_status(FSM.MAINTINING)
+            if self.status not in [FSM.EMERGENCY_DECELERATING,FSM.EMERGENCY_LANE_CHANGING,FSM.SINGLE,FSM.WAITING_LANE_CHANGING]:
+                self.set_status(FSM.MAINTINING)
 
     def set_leader(self,leader):
         self.leader = leader

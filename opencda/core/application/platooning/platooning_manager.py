@@ -78,7 +78,7 @@ class PlatooningManager(object):
                                  'pos': None, 
                                  'bounding_box': None}}
 
-    def set_labe_choice(self,lane_choice):
+    def set_lane_choice(self,lane_choice):
         self.lane_choice = lane_choice
 
     def set_lead(self, vehicle_manager):
@@ -141,10 +141,12 @@ class PlatooningManager(object):
 
         if lead:
             vehicle_manager.v2x_manager.platooning_plugin.set_leader(False)
-            rear_vm = vehicle_manager_list[index+1]
+            rear_vm = self.vehicle_manager_list[index+1]
             rear_vm.v2x_manager.platooning_plugin.set_leader(True)
         del self.vehicle_manager_list[index]
-        split_vehicle_manager_list.append(vehicle_manager)
+        vehicle_manager.v2x_manager.platooning_plugin.in_id = None
+        # self.split_vehicle_manager_list.append(vehicle_manager)
+        self.update_member_order()
 
 
 
@@ -181,6 +183,8 @@ class PlatooningManager(object):
                 vm.v2x_manager.set_platoon(i, leader=leader)
                 vm.v2x_manager.set_platoon_rear(
                     self.vehicle_manager_list[i + 1])
+            else:
+                vm.v2x_manager.set_platoon(i)
 
     def reset_speed(self):
         """

@@ -96,6 +96,11 @@ class VehicleManager(object):
         v2x_config = config_yaml['v2x']
 
         self.lane_choice = None
+        self.obstacle_veh_loc = None
+        self.obstacle_veh_spd = None
+        self.obstacle_veh_box = None
+        self.informed = False
+        self.used_lane_id = None
 
         # v2x module
         self.v2x_manager = V2XManager(cav_world, v2x_config, self.vid)
