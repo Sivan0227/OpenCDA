@@ -8,6 +8,10 @@ customized 3-lane freeway simplified map sorely with co-sim
 import os
 
 import carla
+import csv
+import copy
+import pandas as pd
+from collections import defaultdict
 
 import opencda.scenario_testing.utils.cosim_api as sim_api
 import opencda.scenario_testing.utils.customized_map_api as map_api
@@ -62,6 +66,12 @@ def run_scenario(opt, scenario_params):
         spectator = scenario_manager.world.get_spectator()
         spectator_vehicle = platoon_list[0].vehicle_manager_list[-3].vehicle
 
+        all_vm =  copy.copy(platoon_list[0].vehicle_manager_list)
+
+        all_info = [defaultdict(list) for i in range(len(all_vm))]
+        count = 0
+        dt = scenario_params["world"]["fixed_delta_seconds"]
+        max_dec = scenario_params["platoon_base"]["max_dece"]
         while True:
             # simulation tick
             scenario_manager.tick()
@@ -93,15 +103,27 @@ def run_scenario(opt, scenario_params):
                         platoon.del_member(i[1],i[0])
                         i[1].v2x_manager.set_platoon_status(FSM.SINGLE)
                     platoon.split_vehicle_manager_list = []
-                for i in platoon.vehicle_manager_list:
-                    print("platoon",i.v2x_manager.platooning_plugin.status)
-                for i in single_cav_list:
-                    print("single",i.v2x_manager.platooning_plugin.status)
+                # for i in platoon.vehicle_manager_list:
+                #     print("platoon",i.v2x_manager.platooning_plugin.status)
+                # for i in single_cav_list:
+                #     print("single",i.v2x_manager.platooning_plugin.status)
             print("--->end")
+            if 29 >count >= 22:
+                print(all_vm)
+                for idx, vm in enumerate(all_vm):
+                    all_info[idx]["x"].append(vm.agent._ego_pos.location.x)
+                    all_info[idx]["y"].append(vm.agent._ego_pos.location.y)
+                    all_info[idx]["spd"].append(vm.agent._ego_speed/3.6)
+                    all_info[idx]["status"].append(vm.v2x_manager.platooning_plugin.status)
+            count += 1*dt
+            # if count == 29:
+            #     df = pd.DataFrame(all_info)
+            #     df.to_csv("veh_info_{}.csv".format(max_dec),index=False)
+            #     break
                     
 
     finally:
-        eval_manager.evaluate()
+        eval_manager.evaluate(veh_info=all_info)
         scenario_manager.close()
 
         for platoon in platoon_list:

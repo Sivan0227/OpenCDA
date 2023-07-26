@@ -615,8 +615,11 @@ class BehaviorAgent(object):
         self.ttc = ttc
         # Under safety time distance, slow down.
         if self.safety_time > ttc > 0.0:
-            target_speed = min(positive(vehicle_speed - self.speed_decrease),
-                               target_speed)
+            # target_speed = min(positive(vehicle_speed - self.speed_decrease),
+            #                    target_speed)
+            target_speed = 0 if vehicle_speed == 0 else \
+                min(vehicle_speed + 1,
+                    target_speed)
 
         # Actual safety distance area, try to follow the speed of the vehicle
         # in front.
@@ -888,6 +891,7 @@ class BehaviorAgent(object):
         # 7. Car following behavior
         if car_following_flag:
             if distance < max(self.break_distance, 3):
+                print("--------------------------------------------->")
                 return 0, None
 
             target_speed = self.car_following_manager(obstacle_vehicle, distance, target_speed)

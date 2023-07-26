@@ -152,7 +152,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         obstacle_veh_loc = leader_front_collision['nearest_veh_info']['pos']
         obstacle_veh_box = leader_front_collision['nearest_veh_info']['bounding_box']
         stop_flag = False
-        print("before------------->",status)
+        # print("before------------->",status)
         """首次出现collision风险的情况讨论"""
         
         # 如果头车前有碰撞
@@ -219,6 +219,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             if self.v2x_manager.get_whether_platoon_first():
                 # print("here___________________________________",emergency_collision_status,status)
                 if status == FSM.EMERGENCY_DECELERATING and not emergency_collision_status and self.check_dis()>300:
+                    # print("------------------------------------------------------>",self.check_dis())
                     self.v2x_manager.set_platoon_status(FSM.LEADING_MODE)
                 elif status == FSM.EMERGENCY_DECELERATING :
                     front_veh = self.find_front()
@@ -234,7 +235,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             elif status == FSM.EMERGENCY_DECELERATING:
                 # 如果前车是换道，他是首辆车，需要找到真实的危险车辆位置
                 front_vehicle_manager, _=self.v2x_manager.get_platoon_front_rear()
-                if front_vehicle_manager.v2x_manager.get_platoon_status() in [FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING]:
+                if front_vehicle_manager.v2x_manager.get_platoon_status() in [FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING,FSM.WAITING_LANE_CHANGING]:
                     if self.vehicle_manager.informed:
                         obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box = \
                             self.vehicle_manager.obstacle_veh_loc,\
@@ -275,7 +276,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             if platoon_id == len(platooning_manager.vehicle_manager_list)-1:
                 self.vehicle_manager.used_lane_id = self._map.get_waypoint(
                     self.vehicle_manager.v2x_manager.get_ego_pos().location).lane_id
-        print("after------------->",status)
+        # print("after------------->",status)
         # case9: 前方紧急，头车需减速停车
         if status in [FSM.LEADER_LANE_CHANGING, FSM.EMERGENCY_LANE_CHANGING,FSM.WAITING_LANE_CHANGING]:
             target_speed, target_waypoint, new_status = \
@@ -289,6 +290,11 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 target_speed, target_waypoint = self.run_step_emergency_deceleration(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
                 return target_speed, target_waypoint
             else:
+                front_vehicle_manager, _=self.v2x_manager.get_platoon_front_rear()
+                if front_vehicle_manager:
+                    self.v2x_manager.set_platoon_status(FSM.EMERGENCY_LANE_CHANGING)
+                else:
+                    self.v2x_manager.set_platoon_status(FSM.LEADER_LANE_CHANGING)
                 return target_speed, target_waypoint
         # case1: the vehicle is not cda enabled
         if status == FSM.DISABLE:
@@ -1463,6 +1469,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         ego_pos = self._ego_pos.location
         for i in obstacle_vehicles:
             pos = i.get_location()
+            # print("ego",ego_pos.x,ego_pos.y,"other",pos.x,pos.y)
             if abs(ego_pos.y-pos.y) <=  self.lat_thresh:
                 if pos.x > ego_pos.x and nearest_veh_diff_x >= pos.x-ego_pos.x:
                     nearest_veh_diff_x = pos.x-ego_pos.x
