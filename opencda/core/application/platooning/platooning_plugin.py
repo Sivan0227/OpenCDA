@@ -152,10 +152,10 @@ class PlatooningPlugin(object):
         self.in_id = in_id if self.status != FSM.SINGLE else None
         if leader:
             self.leader = leader
-            # print("--->",self.status)
-            if self.status not in [FSM.EMERGENCY_DECELERATING,FSM.EMERGENCY_LANE_CHANGING,FSM.SINGLE,FSM.WAITING_LANE_CHANGING]:
+            print("--->",self.status)
+            if self.status not in [FSM.EMERGENCY_DECELERATING,FSM.LEADER_LANE_CHANGING,FSM.EMERGENCY_LANE_CHANGING,FSM.SINGLE,FSM.WAITING_LANE_CHANGING]:
                 self.set_status(FSM.LEADING_MODE)
-            # print(print("--->",self.status))
+            print(print("--->",self.status))
         else:
             if self.status not in [FSM.EMERGENCY_DECELERATING,FSM.EMERGENCY_LANE_CHANGING,FSM.SINGLE,FSM.WAITING_LANE_CHANGING]:
                 self.set_status(FSM.MAINTINING)

@@ -152,6 +152,7 @@ class VehicleManager(object):
                         'carla_map': None,
                         'world': None,
                         'static_bev': None}
+        self.target_speed = 0
 
     
     def set_lane_choice(self,lane_choice):
@@ -236,8 +237,8 @@ class VehicleManager(object):
         self.map_manager.run_step()
         target_speed, target_pos = self.agent.run_step(target_speed,front_collision)        
         control = self.controller.run_step(target_speed, target_pos)
-        print("target_speed",target_speed,"brake",control.brake)
-
+        print("current_speed",round(self.vehicle.get_velocity().x*3.6,3),"target_speed",round(target_speed,3),"brake",round(control.brake,3))
+        self.target_speed = target_speed
         # dump data
         if self.data_dumper:
             self.data_dumper.run_step(self.perception_manager,

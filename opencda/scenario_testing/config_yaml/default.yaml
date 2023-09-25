@@ -180,7 +180,8 @@ platoon_base:
   inter_gap: 0.6 # desired time gap
   emergency_safey_gap: 1 # 最小刹车预留距离m
   cftb_dece : 3 # comfortable deceleration
-  max_dece: 8
+  max_dece: 10
+  accept_dece: 10
   lat_thresh: 1
   ttc_threshold: 3
   open_gap: 1.2 # open gap

@@ -64,7 +64,7 @@ def run_scenario(opt, scenario_params):
                               current_time=scenario_params['current_time'])
 
         spectator = scenario_manager.world.get_spectator()
-        spectator_vehicle = platoon_list[0].vehicle_manager_list[-3].vehicle
+        spectator_vehicle = platoon_list[0].vehicle_manager_list[-4].vehicle
 
         all_vm =  copy.copy(platoon_list[0].vehicle_manager_list)
 
@@ -78,7 +78,7 @@ def run_scenario(opt, scenario_params):
 
             transform = spectator_vehicle.get_transform()
             spectator.set_transform(carla.Transform(transform.location +
-                                                    carla.Location(z=140),
+                                                    carla.Location(z=170),
                                                     carla.Rotation(pitch=-90)))
 
             for platoon in platoon_list:
@@ -103,17 +103,18 @@ def run_scenario(opt, scenario_params):
                         platoon.del_member(i[1],i[0])
                         i[1].v2x_manager.set_platoon_status(FSM.SINGLE)
                     platoon.split_vehicle_manager_list = []
-                # for i in platoon.vehicle_manager_list:
-                #     print("platoon",i.v2x_manager.platooning_plugin.status)
-                # for i in single_cav_list:
-                #     print("single",i.v2x_manager.platooning_plugin.status)
+                for i in platoon.vehicle_manager_list:
+                    print("platoon",i.v2x_manager.platooning_plugin.status)
+                for i in single_cav_list:
+                    print("single",i.v2x_manager.platooning_plugin.status)
             print("--->end")
-            if 29 >count >= 22:
-                print(all_vm)
+            if 30 >count >= 22: # 29 32.5
+                # print(all_vm)
                 for idx, vm in enumerate(all_vm):
                     all_info[idx]["x"].append(vm.agent._ego_pos.location.x)
                     all_info[idx]["y"].append(vm.agent._ego_pos.location.y)
                     all_info[idx]["spd"].append(vm.agent._ego_speed/3.6)
+                    all_info[idx]["tgt_spd"].append(vm.target_speed/3.6)
                     all_info[idx]["status"].append(vm.v2x_manager.platooning_plugin.status)
             count += 1*dt
             # if count == 29:
