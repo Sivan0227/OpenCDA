@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--generated on 2020-03-04 18:25:00 by create_sumo_vtypes.py-->
+
+<routes>
+   <vType id="vType_0" minGap="2.00" speedFactor="normc(1.00,0.00)" vClass="passenger" carFollowModel="IDMM" tau="0.6"/>
+   <vType id="DEFAULT_VEHTYPE" minGap="2.50" tau="1.0"  color="255,255,255"  Class="passenger" accel="0.5" changeLaneProb="0.0" lcLaneDiscipline = '1000' lcKeepRight = '0'  lcStrategic = '-1'  lcSpeedGain = '0' lcCooperative = '-1'/>
+   <flow id="flow_0" begin="0.00" departLane="1" departSpeed="25" departPos="-10" from="-1" to="-3" via="-3" end="500.00"  endPos="3000"   arrivalLane = '2' vehsPerHour="1200.00" type="DEFAULT_VEHTYPE"/>
+   <!-- <flow id="flow_1" begin="0.2" departLane="0" departSpeed="15" departPos="-320" from="-1" to="-3" via="-3" end="4800.00" vehsPerHour="1000.00" type="DEFAULT_VEHTYPE"/> -->
+   <flow id="flow_2" begin="0.00" departLane="0" departSpeed="25" departPos="-30" from="-2" to="-3" via="-3" end="2500.00"  arrivalLane = 'first' lcStrategic = '-1'  lcSpeedGain = '0' lcCooperative = '-1' vehsPerHour="700.00"  type="DEFAULT_VEHTYPE"/>
+   <vType id="stop_type" decel='9' minGap="2.00"  maxspeed = "25"  tau="0.6"/>
+   <route id='stop_route' edges='-1 -3'/>
+   <vehicle id = 'stop_v' type = 'stop_type' route = 'stop_route' depart = '0' departPos='-170' departLane='0' departSpeed='20'  arrivalLane = '1'  color='255, 0, 0'>
+      <stop lane='-3_1' endPos="200" until='50'/>
+   </vehicle>
+   <!-- <vType id="dece_type" decel='9' minGap="2.00"  maxSpeed = "16.7"  tau="0.6" changeLaneProb="0.0" lcLaneDiscipline = '1000' lcKeepRight = '0'  lcStrategic = '-1'  lcSpeedGain = '0' lcCooperative = '-1'/>
+   <route id='dece_route' edges='-3'/>
+   <vehicle id = 'dece_v' type = 'dece_type' route = 'dece_route' depart = '15' departPos='131' departSpeed='16.7' departLane='1' arrivalLane = '1'   color='255, 0, 0'/> -->
+   <!-- <route id='stop_route' edges='-30'/>
+   <vehicle id = 'stop_v' type = 'stop_type' route = 'stop_route' depart = '18.2' departPos='100' departLane='1' departSpeed='0'  color='255, 0, 0'>
+      <stop lane='-60.0.00_1' endPos="100" until='30'/>
+   </vehicle> -->
+</routes>

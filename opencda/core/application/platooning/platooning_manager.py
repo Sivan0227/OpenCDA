@@ -263,7 +263,8 @@ class PlatooningManager(object):
             control = self.vehicle_manager_list[i].run_step(
                 self.leader_target_speed,self.front_collision)
             control_list.append(control)
-
+        if control_list[0] == -1000:
+            return control_list
         for (i, control) in enumerate(control_list):
             self.vehicle_manager_list[i].vehicle.apply_control(control)
 

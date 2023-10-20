@@ -210,16 +210,16 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                             self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING)
                     else:  # 如果没有碰撞
                         self.v2x_manager.set_platoon_status(FSM.MAINTINING)
-                        print("here_3")
+                        # print("here_3")
             elif front_vehicle_manager.v2x_manager.get_platoon_status() in [FSM.EMERGENCY_DECELERATING,FSM.WAITING_LANE_CHANGING]:
-                self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING) 
+                    self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING) 
 
         """接着出现collision风险的情况讨论"""
         # 如果头车前车无碰撞，头车恢复领队
         if not stop_flag:
             if self.v2x_manager.get_whether_platoon_first():
                 # print("here___________________________________",emergency_collision_status,status)
-                if status == FSM.EMERGENCY_DECELERATING and not emergency_collision_status and self.check_dis()>300:
+                if status == FSM.EMERGENCY_DECELERATING and not emergency_collision_status and self.check_dis()>150:
                     # print("------------------------------------------------------>",self.check_dis())
                     self.v2x_manager.set_platoon_status(FSM.LEADING_MODE)
                 elif status == FSM.EMERGENCY_DECELERATING :
@@ -269,10 +269,8 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                                 self.vehicle_manager.obstacle_veh_loc,
                                 self.vehicle_manager.obstacle_veh_spd,
                                 self.vehicle_manager.obstacle_veh_box)
-                # else:
-                #     pass
         status = self.v2x_manager.get_platoon_status()
-        if self.v2x_manager.in_platoon() and status not in [FSM.EMERGENCY_LANE_CHANGING,FSM.WAITING_LANE_CHANGING]:
+        if self.v2x_manager.in_platoon() and status not in [FSM.LEADER_LANE_CHANGING,FSM.EMERGENCY_LANE_CHANGING,FSM.WAITING_LANE_CHANGING]:
             platooning_manager, platoon_id = self.vehicle_manager.v2x_manager.get_platoon_manager()
             if platoon_id == len(platooning_manager.vehicle_manager_list)-1:
                 self.vehicle_manager.used_lane_id = self._map.get_waypoint(
@@ -288,7 +286,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 return target_speed, target_waypoint
             if new_status == FSM.WAITING_LANE_CHANGING:
                 self.v2x_manager.set_platoon_status(FSM.WAITING_LANE_CHANGING)
-                target_speed, target_waypoint = self.run_step_emergency_deceleration(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
+                target_speed, target_waypoint = self.run_step_emergency_deceleration(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box,target_speed)
                 # target_speed, target_waypoint = self.hard_code_deceleration(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
                 return target_speed, target_waypoint
             else:
@@ -382,7 +380,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             return target_speed, target_waypoint
 
         # case 6: leading vehicle behavior
-        if status == FSM.LEADING_MODE:
+        if status == FSM.LEADING_MODE:      
             return super().run_step(target_speed, collision_detector_enabled,lane_change_allowed=False)
 
         # case7: maintaining status
@@ -395,7 +393,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         
         # case9: 前方紧急，头车需减速停车
         if status == FSM.EMERGENCY_DECELERATING:
-            return self.run_step_emergency_deceleration(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
+            return self.run_step_emergency_deceleration(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box,target_speed)
 
         if status == FSM.SINGLE:
             return super().run_step(70, collision_detector_enabled,lane_change_allowed=False)
@@ -566,6 +564,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 distance = np.sqrt((pos_x - ego_loc_x) **
                                    2 + (pos_y - ego_loc_y) ** 2)
                 velocity = distance / delta_t * 3.6
+                # print("----------------------",velocity)
 
                 ego_trajetory.append([carla.Transform(
                     carla.Location(pos_x,
@@ -1137,7 +1136,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
 
         return (*super().run_step(self.tailgate_speed), FSM.FRONT_JOINING)
     
-    def run_step_emergency_deceleration(self,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box):
+    def run_step_emergency_deceleration(self,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box,target_speed):
         """
         Next step behavior planning for speed maintaining.
 
@@ -1150,10 +1149,10 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             The target waypoint for ego vehicle.
         """
 
-        return getattr(self,"{}_deceleration".format(self.dec_algo))(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
+        return getattr(self,"{}_deceleration".format(self.dec_algo))(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box,target_speed)
         
     
-    def hard_code_deceleration(self,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box):
+    def hard_code_deceleration(self,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box,target_speed):
         frontal_vehicle_manager, _ = self.v2x_manager.get_platoon_front_rear()
         if frontal_vehicle_manager:
             # 头车，需要找到obstacle veh
@@ -1211,7 +1210,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             return self._local_planner.run_step(
                 [], [], [], trajectory=ego_trajetory)
 
-    def idm_deceleration(self,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box):
+    def idm_deceleration(self,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box,target_speed):
         # 如果是头车就按idm模型算，如果不是头车就按照maintianing算，但是间距要更改，自适应
         # 间距自适应规则：间距随减速度的增大而减小，在减速度0-max之间均匀从期望间距减小至安全间距
         ego_speed = self._ego_speed
@@ -1249,7 +1248,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                     self.v2x_manager.set_platoon_status(FSM.LEADING_MODE)
                     return super().run_step(self._ego_speed,collision_detector_enabled=False)
             # use idm deceleration model
-            delta_v = abs(self._ego_speed-obstacle_veh_spd)/3.6
+            delta_v = abs(self._ego_speed/3.6-obstacle_veh_spd)
             
             expected_dis = compute_distance(self._ego_pos.location, obstacle_veh_loc) - self.emergency_safey_gap
             # print("---->",self._ego_speed,delta_v, self._ego_pos.location.x, obstacle_veh_loc.x,expected_dis)
@@ -1262,11 +1261,15 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             acc = abs((self._ego_speed/3.6 * delta_v / (2*expected_dis))**2/self.cftb_dece)
             # print("------------>",acc)
             acc = min(acc,self.accept_dece)
+            print(self._ego_speed/3.6,obstacle_veh_spd)
+            if self._ego_speed/3.6-obstacle_veh_spd < 0:
+                return super().run_step(min(target_speed,obstacle_veh_spd*3.6), True,lane_change_allowed=False)
             # print("-------------->",self._ego_speed,
             #       compute_distance(self._ego_pos.location, obstacle_veh_loc),
             #       expected_dis,
             #       acc)
             # print(expected_dis,obstacle_veh_loc,obstacle_veh_spd)
+            # print(self._ego_pos.location, obstacle_veh_loc)
             # print(acc)
         elif frontal_vehicle_manager.agent.v2x_manager.get_platoon_status() in [FSM.EMERGENCY_LANE_CHANGING,
                                                                                  FSM.LEADER_LANE_CHANGING]:
@@ -1301,7 +1304,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                     # evaluation
                     self.calculate_gap(compute_distance(self._ego_pos.location, front_veh.get_location()))
                     return 0,None
-                delta_v = abs(self._ego_speed-stopping_vehicle_spd)/3.6
+                delta_v = abs(self._ego_speed/3.6-stopping_vehicle_spd)
                 expected_dis = compute_distance(self._ego_pos.location, stopping_vehicle_loc) - self.emergency_safey_gap
                 expected_dis = expected_dis - max(
                                 stopping_veh_box.extent.y,
@@ -1311,6 +1314,8 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 acc = abs((self._ego_speed/3.6 * delta_v / (2*expected_dis))**2/self.cftb_dece)
                 acc = min(acc,self.accept_dece)
                 super().set_dece(acc)
+                if self._ego_speed/3.6-stopping_vehicle_spd < 0:
+                    return super().run_step(min(target_speed,stopping_vehicle_spd*3.6), True,lane_change_allowed=False)
                 # print("-------------->",self._ego_speed,
                 #   compute_distance(self._ego_pos.location, obstacle_veh_loc),
                 #   expected_dis,
@@ -1344,10 +1349,17 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 agent.get_local_planner().get_trajectory()
             front_spd = frontal_vehicle_manager.agent._next_spd
             expected_gap = (dis_inter_gap-self.emergency_safey_gap)*front_spd/(110) + self.emergency_safey_gap
+            # print(obstacle_veh_loc)
+            # print(self._ego_speed,front_spd,self._ego_speed,distance,expected_gap,self.cftb_dece)
             # print("----->",dis_inter_gap,front_spd,distance,expected_gap)
             # acc = (self._ego_speed/3.6-front_spd/3.6)**2/(2*(distance-expected_gap))
             acc = (self._ego_speed/3.6*(front_spd-self._ego_speed)/3.6/(2*(distance-expected_gap)))**2/self.cftb_dece
+            # print(self._ego_speed,front_spd,self._ego_speed,distance,expected_gap,self.cftb_dece)
+            # print(acc)
             acc = min(acc,self.accept_dece)
+            if front_spd>self._ego_speed:
+                #  return self.run_step_maintaining()
+                return super().run_step(min(target_speed,front_spd), True,lane_change_allowed=False)
             # if distance<expected_gap:
             #     acc = self.max_dece
             super().set_dece(acc)
@@ -1374,7 +1386,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
 
             delta_t = self.get_local_planner().dt
             sample_num = int(2.0 // delta_t)
-            t_to_v0 = self._ego_speed/3.6/acc
+            t_to_v0 = self._ego_speed/3.6/acc 
             for i in range(sample_num):
                 t = delta_t*(i+1)
                 if t <= t_to_v0:
@@ -1466,6 +1478,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             return have_flag, nearest_loc, nearest_spd,nearest_box
         return False, stopping_vehicle_loc, stopping_vehicle_spd,stopping_vehicle_box
     
+
     def check_dis(self):
         obstacle_vehicles = self.obstacle_vehicles
         nearest_veh_diff_x = 1000000
@@ -1491,6 +1504,22 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                     nearest_veh_diff_x = pos.x-ego_pos.x
                     flag = i
         return flag
+    
+    def find_front_speed(self):
+        obstacle_vehicles = self.obstacle_vehicles
+        nearest_veh_diff_x = 1000000
+        ego_pos = self._ego_pos.location
+        nearest_veh_speed = 0
+        flag = None
+        for i in obstacle_vehicles:
+            pos = i.get_location()
+            # print("ego",ego_pos.x,ego_pos.y,"other",pos.x,pos.y)
+            if abs(ego_pos.y-pos.y) <=  self.lat_thresh:
+                if pos.x > ego_pos.x and nearest_veh_diff_x >= pos.x-ego_pos.x:
+                    nearest_veh_diff_x = pos.x-ego_pos.x
+                    nearest_veh_speed = i.get_velocity().x
+                    flag = i
+        return flag,nearest_veh_diff_x, nearest_veh_speed
     
     def run_step_emergency_changing(self):
         # 设置紧急换道时间，如3s
@@ -1540,6 +1569,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
 
 
         if self.vehicle_manager.lane_choice:
+            # print(ego_vehicle_lane,last_member_lane_id)
             if ego_vehicle_lane != last_member_lane_id:
                 # 说明已经到另一个车道
                 # print("说明已经到另一个车道")
@@ -1573,7 +1603,6 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             #     cal_distance_angle(
             #         frontal_vehicle_manager.v2x_manager.get_ego_pos().location,
             #         ego_vehicle_loc, ego_vehicle_yaw)
-
             left_wpt = ego_wpt.next(
                 max(lane_change_t * self._ego_speed / 3.6, 5))[0].get_left_lane()
             right_wpt = ego_wpt.next(
@@ -1648,10 +1677,10 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                     self.vehicle_manager.set_lane_choice(veh_lane_choice)
                 else:
                     print("deceleration")
-                    return (*super().run_step(1*self._ego_speed), FSM.WAITING_LANE_CHANGING)
+                    return (*super().run_step(max(1*self._ego_speed,5)), FSM.WAITING_LANE_CHANGING)
 
             
-        return (*super().run_step(1.5*self._ego_speed), FSM.EMERGENCY_LANE_CHANGING)
+        return (*super().run_step(max(1.3*self._ego_speed,5)), FSM.EMERGENCY_LANE_CHANGING)
 
     def lane_changing_finish_manager(self):
         """
@@ -1681,13 +1710,47 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         for vehicle in self.obstacle_vehicles:
             ob_pos = vehicle.get_location()
             if self._map.get_waypoint(ob_pos).lane_id == wpt_lane \
-                and ob_pos.x > self._ego_pos.location.x - 8 and wpt.transform.location.x > ob_pos.x:
+                and ob_pos.x > self._ego_pos.location.x - 8 and wpt.transform.location.x > ob_pos.x :
                 if nearest_dis > abs(ob_pos.x-self._ego_pos.location.x):
                     nearst_ob = vehicle
                     nearest_dis = abs(ob_pos.x-self._ego_pos.location.x)
         if  nearst_ob:
             return True
-        else: False
+        else: return False
+    
+
+    def data_collect_check_block(self):
+         # 设置紧急换道时间，如2s
+        lane_change_t = self.emgc_lc_time
+        # 计算2s后的同车道位置，位移至左右车道位置
+        ego_vehicle_loc = self._ego_pos.location
+        ego_wpt = self._map.get_waypoint(ego_vehicle_loc)
+        
+        left_wpt = ego_wpt.next(
+                    max(lane_change_t * self._ego_speed / 3.6, 5))
+        if len(left_wpt):
+            left_wpt = left_wpt[0].get_left_lane()
+        else:
+            left_wpt = False
+
+        right_wpt = ego_wpt.next(
+            max(lane_change_t * self._ego_speed / 3.6, 5))
+        if len(right_wpt):
+            right_wpt = right_wpt[0].get_right_lane()
+        else:
+            right_wpt = False
+        
+        if not left_wpt:
+            left_block =  True
+        else:
+            left_block  = self.check_block(left_wpt)
+        
+        
+        if not right_wpt:
+            right_block =  True
+        else:
+            right_block  = self.check_block(right_wpt)
+        return left_block,right_block
 
 
        

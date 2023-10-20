@@ -101,6 +101,8 @@ class VehicleManager(object):
         self.obstacle_veh_box = None
         self.informed = False
         self.used_lane_id = None
+        self.left_block = False
+        self.right_block = False
 
         # v2x module
         self.v2x_manager = V2XManager(cav_world, v2x_config, self.vid)
@@ -145,6 +147,7 @@ class VehicleManager(object):
         cav_world.update_vehicle_manager(self)
 
         self.emergency_collision_status = {}
+        self.collect_label = False
 
         self.safety_input = {'ego_pos': None,
                         'ego_speed': None,
@@ -153,6 +156,7 @@ class VehicleManager(object):
                         'world': None,
                         'static_bev': None}
         self.target_speed = 0
+        self.collision_flag = False
 
     
     def set_lane_choice(self,lane_choice):
@@ -188,6 +192,28 @@ class VehicleManager(object):
         self.agent.set_destination(
             start_location, end_location, clean, end_reset)
 
+
+    def check_collision(self,ego_vehicle_loc):
+        collision_flag = False
+        for o in self.agent.obstacle_vehicles:
+            o_x = o.get_location().x
+
+            o_waypoint = self.agent._map.get_waypoint(o.get_location())
+            o_lane_id = o_waypoint.lane_id
+            if ego_vehicle_loc.x < o_x:
+                if o_lane_id == self.agent._map.get_waypoint(ego_vehicle_loc).lane_id:
+                    expected_dis = o_x - ego_vehicle_loc.x
+                    expected_dis -= max(
+                                    o.get_bounding_box().extent.y,
+                                    o.get_bounding_box().extent.x) + max(
+                                    self.agent.vehicle.bounding_box.extent.y,
+                                    self.agent.vehicle.bounding_box.extent.x)
+                    if expected_dis <= 1:
+                        collision_flag = True
+            if collision_flag:
+                break
+        return collision_flag
+
     def update_info(self):
         """
         Call perception and localization module to
@@ -214,9 +240,11 @@ class VehicleManager(object):
                         'static_bev': self.map_manager.static_bev}
         self.safety_manager.update_info(self.safety_input)
         self.emergency_collision_status = {"front_collision":self.safety_manager.get_status()["front_collision"],'nearest_veh_info':self.safety_manager.get_status()['nearest_veh_info']}
-
+        if self.safety_manager.get_status()["collect_label"]:
+            self.collect_label = self.safety_manager.get_status()["collect_label"]
         # update ego position and speed to v2x manager,
         # and then v2x manager will search the nearby cavs
+        # self.lane_id = self._map()
         self.v2x_manager.update_info(ego_pos, ego_spd)
 
         self.agent.update_information(ego_pos, ego_spd, objects)
@@ -235,9 +263,14 @@ class VehicleManager(object):
                                  'pos': None, 
                                  'bounding_box': None}}
         self.map_manager.run_step()
-        target_speed, target_pos = self.agent.run_step(target_speed,front_collision)        
+        target_speed, target_pos = self.agent.run_step(target_speed,front_collision)  
+        if target_speed == -1000:
+            return -1000
+        self.left_block,self.right_block = self.agent.data_collect_check_block() 
+        self.collision_flag = self.check_collision(self.localizer.get_ego_pos().location)     
         control = self.controller.run_step(target_speed, target_pos)
-        print("current_speed",round(self.vehicle.get_velocity().x*3.6,3),"target_speed",round(target_speed,3),"brake",round(control.brake,3))
+        # print("current_speed",round(self.vehicle.get_velocity().x*3.6,3),"target_speed",round(target_speed,3),"brake",round(control.brake,3))
+        # print(self.localizer.get_ego_pos().location.x)
         self.target_speed = target_speed
         # dump data
         if self.data_dumper:

@@ -237,6 +237,43 @@ class BehaviorAgent(object):
                 new_obstacle_list.append(o)
 
         return new_obstacle_list
+    def check_block(self,wpt):
+        wpt_lane = wpt.lane_id
+        nearest_dis = 1000
+        nearst_ob = None
+        for vehicle in self.obstacle_vehicles:
+            ob_pos = vehicle.get_location()
+            if self._map.get_waypoint(ob_pos).lane_id == wpt_lane \
+                and ob_pos.x > self._ego_pos.location.x - 8 and wpt.transform.location.x > ob_pos.x :
+                if nearest_dis > abs(ob_pos.x-self._ego_pos.location.x):
+                    nearst_ob = vehicle
+                    nearest_dis = abs(ob_pos.x-self._ego_pos.location.x)
+        if  nearst_ob:
+            return True
+        else: False
+    def data_collect_check_block(self):
+         # 设置紧急换道时间，如2s
+        lane_change_t = self.emgc_lc_time
+        # 计算2s后的同车道位置，位移至左右车道位置
+        ego_vehicle_loc = self._ego_pos.location
+        ego_wpt = self._map.get_waypoint(ego_vehicle_loc)
+        
+        left_wpt = ego_wpt.next(
+                max(lane_change_t * self._ego_speed / 3.6, 5))[0].get_left_lane()
+        right_wpt = ego_wpt.next(
+            max(lane_change_t * self._ego_speed / 3.6, 5))[0].get_right_lane()
+        
+        if not left_wpt:
+            left_block =  True
+        else:
+            left_block  = self.check_block(left_wpt)
+        
+        
+        if not right_wpt:
+            right_block =  True
+        else:
+            right_block  = self.check_block(right_wpt)
+        return left_block,right_block
 
     def set_destination(
             self,
@@ -781,6 +818,7 @@ class BehaviorAgent(object):
         ego_vehicle_loc = self._ego_pos.location
         ego_vehicle_wp = self._map.get_waypoint(ego_vehicle_loc)
         waipoint_buffer = self.get_local_planner().get_waypoint_buffer()
+
         # ttc reset to 1000 at the beginning
         self.ttc = 1000
         # when overtake_counter > 0, another overtake/lane change is forbidden
@@ -797,7 +835,9 @@ class BehaviorAgent(object):
         # 0. Simulation ends condition
         if self.is_close_to_destination():
             print('Simulation is Over')
+            
             sys.exit(0)
+            return -1000,0
 
         # 1. Traffic light management
         if self.traffic_light_manager(ego_vehicle_wp) != 0:
@@ -887,11 +927,11 @@ class BehaviorAgent(object):
                     car_following_flag = self.overtake_management(obstacle_vehicle)
                 else:
                     car_following_flag = True
-
+        # print("-------------------------------",is_hazard,car_following_flag)
         # 7. Car following behavior
         if car_following_flag:
             if distance < max(self.break_distance, 3):
-                print("--------------------------------------------->")
+                # print("--------------------------------------------->")
                 return 0, None
 
             target_speed = self.car_following_manager(obstacle_vehicle, distance, target_speed)

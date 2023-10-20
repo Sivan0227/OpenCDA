@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<configuration>
+  <input>
+        <net-file value="data_gen_3lane_free_long.net.xml"/>
+    <route-files value="data_gen_3lane_free_long.rou.xml"/>
+  </input>
+  <num-clients value="1"/>
+</configuration>

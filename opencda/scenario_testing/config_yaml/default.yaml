@@ -107,6 +107,7 @@ vehicle_base:
     emergency_detector: # emergency split
       lat_thresh: 1
       ttc_thresh: 2.5
+      ttc_threshold_for_data_collect: 5
     stuck_dector:
       len_thresh: 500
       speed_thresh: 0.5
@@ -180,12 +181,12 @@ platoon_base:
   inter_gap: 0.6 # desired time gap
   emergency_safey_gap: 1 # 最小刹车预留距离m
   cftb_dece : 3 # comfortable deceleration
-  max_dece: 10
-  accept_dece: 10
+  max_dece: 9
+  accept_dece: 1.5
   lat_thresh: 1
-  ttc_threshold: 3
+  ttc_threshold: 2.5
   open_gap: 1.2 # open gap
-  emgc_lc_time: 1 # s
+  emgc_lc_time: 2 # s
   warm_up_speed: 55 # required speed before cooperative merging
   change_leader_speed: true # whether to assign leader multiple speed to follow
   leader_speeds_profile: [ 85, 95 ] # different speed for leader to follow

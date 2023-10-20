@@ -64,7 +64,7 @@ def run_scenario(opt, scenario_params):
                               current_time=scenario_params['current_time'])
 
         spectator = scenario_manager.world.get_spectator()
-        spectator_vehicle = platoon_list[0].vehicle_manager_list[-4].vehicle
+        spectator_vehicle = platoon_list[0].vehicle_manager_list[-6].vehicle
 
         all_vm =  copy.copy(platoon_list[0].vehicle_manager_list)
 
@@ -78,7 +78,7 @@ def run_scenario(opt, scenario_params):
 
             transform = spectator_vehicle.get_transform()
             spectator.set_transform(carla.Transform(transform.location +
-                                                    carla.Location(z=170),
+                                                    carla.Location(z=200),
                                                     carla.Rotation(pitch=-90)))
 
             for platoon in platoon_list:
@@ -116,6 +116,7 @@ def run_scenario(opt, scenario_params):
                     all_info[idx]["spd"].append(vm.agent._ego_speed/3.6)
                     all_info[idx]["tgt_spd"].append(vm.target_speed/3.6)
                     all_info[idx]["status"].append(vm.v2x_manager.platooning_plugin.status)
+                    # print(vm.collision_flag)
             count += 1*dt
             # if count == 29:
             #     df = pd.DataFrame(all_info)

@@ -96,13 +96,15 @@ class EmergencyDetector(object):
 
     def __init__(self, params):
         self.front_collision = False
+        self.data_collect = False
         self.nearest_veh_info = {"spd":None,"pos":None,"bounding_box":None} #pos spd
         self.bounding_box = {}
         self._lat_threshold = params['lat_thresh']
         self._ttc_threshold = params['ttc_thresh']
+        self._ttc_threshold_for_data_collect = params['ttc_threshold_for_data_collect']
 
     def return_status(self):
-        return {'front_collision': self.front_collision,'nearest_veh_info':self.nearest_veh_info}
+        return {"collect_label":self.data_collect,'front_collision': self.front_collision,'nearest_veh_info':self.nearest_veh_info}
 
     def tick(self, data_dict):
         objected_vehicles = data_dict['objects']['vehicles']
@@ -128,6 +130,9 @@ class EmergencyDetector(object):
             # print(nearest_veh_dis_x,data_dict['ego_speed'],nearest_spd)
             ttc = nearest_veh_dis_x/((data_dict['ego_speed'] - nearest_spd)/3.6) if data_dict['ego_speed'] - nearest_spd != 0 else 1000
             # print("---->ttc",ttc,nearest_spd)
+            if 0 < ttc <= self._ttc_threshold_for_data_collect:
+                self.data_collect = True
+                # self.data_collect = 
             if 0 < ttc <= self._ttc_threshold:
                 # print("collision")
                 self.front_collision = True
