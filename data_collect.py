@@ -30,7 +30,7 @@ supported = '.json'
 current_path = os.path.dirname(os.path.realpath(__file__))
 
 data_save_path = os.path.abspath(
-    os.path.join(current_path, 'raw_data_multi_param')
+    os.path.join(current_path, '../opencda_data/raw_data_multi_param')
 )
 data_files = [os.path.join(data_save_path, i) for i in os.listdir(data_save_path)
         if os.path.splitext(i)[-1] == supported] 

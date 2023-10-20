@@ -161,7 +161,7 @@ def run_scenario(opt, scenario_params):
     current_path = os.path.dirname(os.path.realpath(__file__))
 
     data_save_path = os.path.abspath(
-        os.path.join(current_path, '../../raw_data_multi_param')
+        os.path.join(current_path, '../../../opencda_data/raw_data_multi_param')
     )
     # data_files = []
     # for i in os.listdir(data_save_path):
@@ -179,7 +179,7 @@ def run_scenario(opt, scenario_params):
         # continue
 
     data_pic_save_path =  os.path.join(
-        current_path, '../../raw_data_pic',str(label_tpl)[1:-1]
+        current_path, '../../../opencda_data/raw_data_pic',str(label_tpl)[1:-1]
         )
     # data_pic_save_path =  os.path.join(
     #     '../../raw_data_pic',str(label_tpl)
@@ -284,7 +284,7 @@ def run_scenario(opt, scenario_params):
         trigger = False
         his_info_dict = {'vehs_info':{},'platoon_num':[],'collision':[]}
         for idx, vm in enumerate(all_vm):
-            his_info_dict['vehs_info'].setdefault(idx,{'x':[],'y':[],'spd':[],'state':[],'lane':[],'left_block':[],'right_block':[],'lc_state':[],'block_x':[],'block_v':[]})
+            his_info_dict['vehs_info'].setdefault(idx,{'x':[],'y':[],'spd':[],'state':[],'lane':[],'left_block':[],'right_block':[],'lc_state':[],'block_x':[],'block_v':[],'collision':[]})
         end_flag = False
         while True:
             pt_num = len(platoon_list[0].vehicle_manager_list)
@@ -344,6 +344,7 @@ def run_scenario(opt, scenario_params):
                 pic_name = data_pic_save_path+'/'+str(count)+'.png'
                 main(pic_name)
                 first = True
+                collision = False
                 for idx, vm in enumerate(all_vm):
                     # update his info
                     # update reward info
@@ -369,8 +370,16 @@ def run_scenario(opt, scenario_params):
                         his_info_dict['vehs_info'][idx]['lc_state'].append(2)
                     else:
                         his_info_dict['vehs_info'][idx]['lc_state'].append(0)
+                    if vm.collision_flag:
+                        his_info_dict['vehs_info'][idx]['collision'].append(1)
+                        collision = True
+                    else:
+                        his_info_dict['vehs_info'][idx]['collision'].append(0)
                 his_info_dict['platoon_num'].append(len(platoon.vehicle_manager_list))
-                his_info_dict['collision'].append(vm.collision_flag)                   
+                if collision:
+                    his_info_dict['collision'].append(1)      
+                else:
+                    his_info_dict['collision'].append(0)
             count += 1
             if count*dt == 100:
                 break
