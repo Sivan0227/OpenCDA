@@ -92,6 +92,8 @@ class BehaviorAgent(object):
         self._ego_dec = 0.0
         self._next_spd = 0.0
         self._map = carla_map
+        self._ego_state = False
+        self._ego_follow_state = False
 
         # speed related, check yaml file to see the meaning
         self.max_speed = config_yaml['max_speed']
@@ -102,6 +104,7 @@ class BehaviorAgent(object):
         # safety related
         self.safety_time = config_yaml['safety_time']
         self.emergency_param = config_yaml['emergency_param']
+        self.emgc_lc_time = config_yaml['emgc_lc_time']
         self.break_distance = 0
         self.ttc = 1000
         # collision checker
@@ -167,6 +170,8 @@ class BehaviorAgent(object):
         # update localization information
         self._ego_speed = ego_speed
         self._ego_pos = ego_pos
+        # self._ego_state = False
+        self._ego_follow_state = False
         self.break_distance = self._ego_speed / 3.6 * self.emergency_param
         # update the localization info to trajectory planner
         self.get_local_planner().update_information(ego_pos, ego_speed)

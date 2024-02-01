@@ -32,7 +32,7 @@ vehicle_base:
 sumo:
   port: ~
   host: ~
-  gui: false
+  gui: true
   client_order: 1
   step_length: ${world.fixed_delta_seconds}
 

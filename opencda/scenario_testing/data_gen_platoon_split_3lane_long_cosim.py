@@ -279,6 +279,7 @@ def run_scenario(opt, scenario_params):
 
         all_info = [defaultdict(list) for i in range(len(all_vm))]
         count = 0
+        count1 = 0
         dt = scenario_params["world"]["fixed_delta_seconds"]
         max_dec = scenario_params["platoon_base"]["max_dece"]
         trigger = False
@@ -341,8 +342,9 @@ def run_scenario(opt, scenario_params):
                     if idx == 0 and vm.collect_label:
                         trigger = True
             if trigger:
-                pic_name = data_pic_save_path+'/'+str(count)+'.png'
-                main(pic_name)
+                pic_name = data_pic_save_path+'/'+str(count1)+'.png'
+                # main(pic_name)
+                count1 += 1
                 first = True
                 collision = False
                 for idx, vm in enumerate(all_vm):

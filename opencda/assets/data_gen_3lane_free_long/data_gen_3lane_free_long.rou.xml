@@ -9,8 +9,8 @@
    <vehicle arrivalLane="1" color="255, 0, 0" depart="0" departLane="0" departPos="-1000" departSpeed="0" id="stop_v" route="stop_route" type="stop_type">
       <stop endPos="200" lane="-3_1" until="40" />
    </vehicle>
-   <vType changeLaneProb="0.0" decel="9" id="dece_type" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="5.56" minGap="2.00" tau="0.6" />
+   <vType changeLaneProb="0.0" decel="9" id="dece_type" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="2.78" minGap="2.00" tau="0.6" />
    <route edges="-3" id="dece_route" />
-   <vehicle arrivalLane="1" color="255, 0, 0" depart="15" departLane="1" departPos="177.2" departSpeed="5.56" id="dece_v" route="dece_route" type="dece_type" />
+   <vehicle arrivalLane="1" color="255, 0, 0" depart="15" departLane="1" departPos="188.6" departSpeed="2.78" id="dece_v" route="dece_route" type="dece_type" />
    
 </routes>

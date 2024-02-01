@@ -185,6 +185,8 @@ class ScenarioManager:
         self.client = \
             carla.Client('localhost', simulation_config['client_port'])
         self.client.set_timeout(10.0)
+        for i in range(len(self.client.get_available_maps())):
+            print(self.client.get_available_maps()[i])
 
         if xodr_path:
             self.world = load_customized_world(xodr_path, self.client)
@@ -377,7 +379,7 @@ class ScenarioManager:
 
         cav_vehicle_bp = \
             self.world.get_blueprint_library().find(default_model)
-
+        print("self.scenario_params['scenario']['platoon_list']",self.scenario_params['scenario']['platoon_list'])
         # create platoons
         for i, platoon in enumerate(
                 self.scenario_params['scenario']['platoon_list']):

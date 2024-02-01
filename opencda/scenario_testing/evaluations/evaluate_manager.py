@@ -62,9 +62,9 @@ class EvaluationManager(object):
         self.platooning_eval(log_file)
         print('Platooning Evaluation Done.')
 
-        self.sivan_eval(log_file,veh_info)
+        # self.sivan_eval(log_file,veh_info)
 
-        self.pid_eval(log_file,veh_info)
+        # self.pid_eval(log_file,veh_info)
 
     def kinematics_eval(self, log_file):
         """

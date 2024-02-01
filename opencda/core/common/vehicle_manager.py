@@ -270,7 +270,7 @@ class VehicleManager(object):
         self.collision_flag = self.check_collision(self.localizer.get_ego_pos().location)     
         control = self.controller.run_step(target_speed, target_pos)
         # print("current_speed",round(self.vehicle.get_velocity().x*3.6,3),"target_speed",round(target_speed,3),"brake",round(control.brake,3))
-        # print(self.localizer.get_ego_pos().location.x)
+        # print("location",self.localizer.get_ego_pos().location.x)
         self.target_speed = target_speed
         # dump data
         if self.data_dumper:

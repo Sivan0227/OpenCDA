@@ -25,7 +25,7 @@ from opencda.core.application.platooning.fsm import FSM
 def run_scenario(opt, scenario_params):
     try:
         scenario_params = add_current_time(scenario_params)
-        scenario_params['scenario']['platoon_list'][0]['members'] = scenario_params['scenario']['platoon_list'][0]['members'][:3]
+        # scenario_params['scenario']['platoon_list'][0]['members'] = scenario_params['scenario']['platoon_list'][0]['members'][:3]
         # create CAV world
         cav_world = CavWorld(opt.apply_ml)
 
@@ -76,13 +76,13 @@ def run_scenario(opt, scenario_params):
         max_dec = scenario_params["platoon_base"]["max_dece"]
         while True:
             pt_num = len(platoon_list[0].vehicle_manager_list)
-            if pt_num == 0:
-                spectator_vehicle = single_cav_list[0].vehicle
-            else:
+            # if pt_num == 0:
+            #     spectator_vehicle = single_cav_list[0].vehicle
+            # else:
                 
-                spt_idx = int(np.median([i for i in range(pt_num)]))
+            #     spt_idx = int(np.median([i for i in range(pt_num)]))
 
-                spectator_vehicle = platoon_list[0].vehicle_manager_list[spt_idx].vehicle
+            #     spectator_vehicle = platoon_list[0].vehicle_manager_list[spt_idx].vehicle
             # simulation tick
             scenario_manager.tick()
 

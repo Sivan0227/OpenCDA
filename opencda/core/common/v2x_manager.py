@@ -320,6 +320,20 @@ class V2XManager(object):
         """
         return self.platooning_plugin.last_vechile
     
+    def get_platoon_first(self):
+        """
+        Get the ego vehicle's front and rear cav in the platoon
+
+        Returns
+        -------
+        front_vehicle : opencda object
+            Front vehicle of the ego vehicle in the platoon.
+
+        rear_vehicle : opencda object
+            Rear vehicle of the ego vehicle in the platoon.
+        """
+        return self.platooning_plugin.first_vechile
+    
     def get_whether_platoon_first(self):
         """
         Get the ego vehicle's front and rear cav in the platoon

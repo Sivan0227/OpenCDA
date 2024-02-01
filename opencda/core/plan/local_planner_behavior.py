@@ -603,13 +603,17 @@ class LocalPlanner(object):
             self.generate_trajectory(rx, ry, rk)
         elif trajectory:
             self._trajectory_buffer = trajectory.copy()
-
+        # print('target_speed',target_speed)
         # Target waypoint
         self.target_waypoint, self._target_speed = \
             self._trajectory_buffer[min(1, len(self._trajectory_buffer) - 1)]
+        # print('target_speed',self._target_speed)
 
         # print("self._trajectory_buffer",self._trajectory_buffer)
-        # print(self.target_waypoint, self._target_speed)
+        # print("target_waypoint", self.target_waypoint.transform.location.x if hasattr(
+        #            self.target_waypoint,
+        #            'is_junction') else self.target_waypoint.location.x,'target_speed',self._target_speed
+# )
         # Purge the queue of obsolete waypoints
         vehicle_transform = self._ego_pos
         self.pop_buffer(vehicle_transform)
