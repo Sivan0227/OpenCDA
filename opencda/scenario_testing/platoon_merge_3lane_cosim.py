@@ -34,8 +34,8 @@ def run_scenario(opt, scenario_params):
         # xodr_path = os.path.join(current_path,
         #                          '../assets/3lane_freeway_complete/'
         #                          '3lane_freeway_complete.xodr')
-        # town = None
-        # xodr_path = None
+        town = None
+        xodr_path = None
         town = "3lane_freeway_long_modified"
         # town = "3lane_freeway_no_tree"
         sumo_cfg = os.path.join(current_path,
