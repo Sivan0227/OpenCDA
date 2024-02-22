@@ -167,6 +167,7 @@ class CoScenarioManager(ScenarioManager):
         self.sumo.tick()
 
         # Spawning new sumo actors in carla (i.e, not controlled by carla).
+        # 获取所有只由sumo控制的车辆信息
         sumo_spawned_actors = self.sumo.spawned_actors - set(
             self.carla2sumo_ids.values())
 
@@ -216,14 +217,15 @@ class CoScenarioManager(ScenarioManager):
         # carla-->sumo sync
         # -----------------
         self.world.tick()
+        
 
         # Update data structures for the current frame.
         current_actors = set(
             [vehicle.id for vehicle in
              self.world.get_actors().filter('vehicle.*')])
         # 增加vr车辆的id
-        # vr_vehicle = find_ego_vehicle(self.world)
-        # current_actors.add(vr_vehicle.id)
+        vr_vehicle = find_ego_vehicle(self.world)
+        current_actors.add(vr_vehicle.id)
         self.spawned_actors = current_actors.difference(self._active_actors)
         self.destroyed_actors = self._active_actors.difference(current_actors)
         self._active_actors = current_actors
@@ -235,8 +237,7 @@ class CoScenarioManager(ScenarioManager):
         for carla_actor_id in carla_spawned_actors:
             carla_actor = self.world.get_actor(carla_actor_id)
             type_id = BridgeHelper.get_sumo_vtype(carla_actor)
-            color = carla_actor.attributes.get('color',
-                                               None)
+            color = carla_actor.attributes.get('color', None)
             if type_id is not None:
                 sumo_actor_id = self.sumo.spawn_actor(type_id, color)
                 if sumo_actor_id != INVALID_ACTOR_ID:
@@ -253,7 +254,6 @@ class CoScenarioManager(ScenarioManager):
         # position in sumo
         for carla_actor_id in self.carla2sumo_ids:
             sumo_actor_id = self.carla2sumo_ids[carla_actor_id]
-
             carla_actor = self.world.get_actor(carla_actor_id)
             sumo_actor = self.sumo.get_actor(sumo_actor_id)
             sumo_transform = \
