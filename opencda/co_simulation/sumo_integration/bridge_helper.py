@@ -214,7 +214,7 @@ class BridgeHelper(object):
         """
         type_id = carla_actor.type_id
 
-        if not type_id.startswith('vehicle'):
+        if not type_id.startswith('vehicle') and not type_id.startswith('harplab'):
             logging.error(
                 '[BridgeHelper] Blueprint %s not supported. No vehicle will be spawned in sumo',
                 type_id)
