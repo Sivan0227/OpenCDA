@@ -1,0 +1,1 @@
+修改default.yaml和 自定义.yaml，设置里面的platoon_list相关参数即可

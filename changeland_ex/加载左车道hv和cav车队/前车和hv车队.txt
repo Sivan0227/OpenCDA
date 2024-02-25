@@ -1,0 +1,2 @@
+找到carla安装根目录下\Co-Simulation\Sumo\sumo_integration中的sumo_simulation脚本，大概在327行有traci.start，从那之后加代码，设置场景前车和hv车队
+ps：记得要在rou文件设置route，再给车辆对应的route
