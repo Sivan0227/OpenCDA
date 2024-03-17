@@ -33,13 +33,10 @@ class DataRecordManager(object):
 
     """
 
-    def __init__(self, scenario_manager, script_name, current_time):
+    def __init__(self, scenario_manager, script_name, current_time,data_loc =  os.path.join(
+            os.path.dirname(os.path.realpath(__file__)), '../../../data_outputs/')):
         self.world = scenario_manager.world
         self.map = scenario_manager.carla_map
-
-        current_path = os.path.dirname(os.path.realpath(__file__))
-        data_loc = os.path.join(
-            current_path, '../../../data_outputs/')
         if not os.path.exists(data_loc):
             os.makedirs(data_loc)
         self.filename = os.path.join(
@@ -69,8 +66,9 @@ class DataRecordManager(object):
         else:
             self.data_dict[id]['if_vr'].append(False)
 
-    def tick(self,count,platoon_list,vr_id):
+    def tick(self,count,platoon_list,vr_veh):
         t = datetime.now().timestamp()
+        vr_id = vr_veh.id
         for vehicle in self.world.get_actors().filter('vehicle.*'):
             if vehicle.id not in self.data_dict:
                 self.data_dict.setdefault(
@@ -80,6 +78,14 @@ class DataRecordManager(object):
                         }
                         )
             self._data_collection(t, count,vehicle,vr_id)
+        if vr_veh.id not in self.data_dict:
+                self.data_dict.setdefault(
+                    vr_veh.id,{
+                        't':[],'t_id':[],'x':[],'y':[],'v_x':[],'v_y':[],
+                        'yaw':[],'lane':[],'if_vr':[],'if_cav':[],'platoon_id':[],'member_id':[]
+                        }
+                        )
+        self._data_collection(t, count,vr_veh,vr_id)
         for plt_id,platoon_manager in enumerate(platoon_list):
             for member_id,cav_manager in enumerate(platoon_manager.vehicle_manager_list):
                 id = cav_manager.vehicle.id
@@ -88,5 +94,6 @@ class DataRecordManager(object):
                 self.data_dict[id]['member_id'][-1] = member_id
 
     def output(self):
+        print(11111111111111111111111111111111111111111,self.filename)
         with open(self.filename, 'w') as f:
             json.dump(self.data_dict, f)

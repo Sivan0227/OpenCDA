@@ -200,6 +200,9 @@ class GlobalRoutePlanner(object):
         """
         waypoint = self._dao.get_waypoint(location)
         edge = None
+        # print(waypoint.road_id,waypoint.section_id,waypoint.lane_id)
+        # print(waypoint)
+
         try:
             edge = \
                 self._road_id_to_edge[waypoint.
@@ -228,7 +231,6 @@ class GlobalRoutePlanner(object):
                 if not segment['entry'].is_junction:
                     next_waypoint, next_road_option, next_segment \
                         = None, None, None
-
                     if waypoint.right_lane_marking.lane_change & \
                             carla.LaneChange.Right and \
                             not right_found:
@@ -297,7 +299,6 @@ class GlobalRoutePlanner(object):
         """
 
         start, end = self._localize(origin), self._localize(destination)
-
         route = nx.astar_path(
             self._graph, source=start[0], target=end[0],
             heuristic=self._distance_heuristic, weight='length')

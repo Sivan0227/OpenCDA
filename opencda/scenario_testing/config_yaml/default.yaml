@@ -179,7 +179,7 @@ carla_traffic_manager:
 platoon_base:
   dec_algo: idm # hard_code idm
   max_capacity: 10
-  inter_gap: 0.6 # desired time gap
+  inter_gap: 1.5 # desired time gap
   emergency_safey_gap: 3 # 最小刹车预留距离m
   cftb_dece : 3 # comfortable deceleration
   max_dece: 9

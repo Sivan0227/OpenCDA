@@ -71,7 +71,7 @@ def run_scenario(opt, scenario_params):
 
         spectator = scenario_manager.world.get_spectator()
         pt_num = len(platoon_list[0].vehicle_manager_list)
-        print("------------------=======================",pt_num)
+        # print("------------------=======================",pt_num)
         spt_idx = int(np.median([i for i in range(pt_num)]))
         spectator_vehicle = platoon_list[0].vehicle_manager_list[spt_idx].vehicle
 
@@ -81,10 +81,11 @@ def run_scenario(opt, scenario_params):
         time = 0
         count = 0
         dt = scenario_params["world"]["fixed_delta_seconds"]
-        vr_vehicle = sim_api.find_ego_vehicle(scenario_manager.world)
+        # vr_vehicle = sim_api.find_ego_vehicle(scenario_manager.world)
         while True:
             # simulation tick
             scenario_manager.tick()
+            vr_vehicle = sim_api.find_ego_vehicle(scenario_manager.world)
 
             transform = spectator_vehicle.get_transform()
             spectator.set_transform(carla.Transform(transform.location +
@@ -120,7 +121,7 @@ def run_scenario(opt, scenario_params):
             print("--->end")
             trigger = True  # 后续可加入触发机制，以免无用预热数据也保存
             if trigger:
-                data_record_manager.tick(count,platoon_list,vr_vehicle.id)
+                data_record_manager.tick(count,platoon_list,vr_vehicle)
             time += 1*dt
             count += 1
 

@@ -113,13 +113,15 @@ class EmergencyDetector(object):
         nearest_veh_dis_x = 1000000
         nearest_loc = []
         nearest_spd = -1
+        yaw =  data_dict['ego_pos'].rotation.yaw
+        dir = 1 if -90 < yaw < 90 else -1
         for i in objected_vehicles:
             pos = i.get_location()
             # todo 如果横向距离足够近说明在正前方（只有在特定直线场景下成立，后续需改进）
             if abs(ego_pos.y-pos.y) <=  self._lat_threshold:
                 # print("----->ego_pos.y,pos.y",ego_pos.y,pos.y)
-                if pos.x > ego_pos.x and  nearest_veh_dis_x >= pos.x-ego_pos.x:
-                    nearest_veh_dis_x = pos.x-ego_pos.x
+                if (pos.x -ego_pos.x)*dir>0  and  nearest_veh_dis_x >= abs(pos.x-ego_pos.x):
+                    nearest_veh_dis_x = abs(pos.x-ego_pos.x)
                     # print("------>",pos.x,ego_pos.x,nearest_veh_dis_x)
                     nearest_spd = i.get_velocity().x
                     nearest_loc = pos

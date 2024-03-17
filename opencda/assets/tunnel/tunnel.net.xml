@@ -1,0 +1,361 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- generated on 2024-02-26 14:26:20 by Eclipse SUMO netconvert Version 1.17.0
+<configuration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/netconvertConfiguration.xsd">
+
+    <input>
+        <type-files value="C:\CarlaDReyeVR\carla\Co-Simulation\Sumo\util\data/opendrive_netconvert.typ.xml"/>
+        <opendrive-files value="tunnel.xodr"/>
+    </input>
+
+    <output>
+        <output-file value="C:\Users\pc\AppData\Local\Temp\tmp3tzyff64\tunnel.net.xml"/>
+        <output.original-names value="true"/>
+    </output>
+
+    <processing>
+        <geometry.remove value="true"/>
+        <geometry.min-radius.fix value="true"/>
+    </processing>
+
+    <tls_building>
+        <tls.discard-loaded value="true"/>
+    </tls_building>
+
+    <junctions>
+        <no-turnarounds.except-deadend value="true"/>
+    </junctions>
+
+    <formats>
+        <opendrive.import-all-lanes value="true"/>
+        <opendrive.curve-resolution value="1"/>
+    </formats>
+
+</configuration>
+-->
+<net xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="1.16" junctionCornerDetail="5" rectangularLaneCut="true" limitTurnSpeed="5.50" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
+  <location netOffset="247.48,-464.71" convBoundary="0.00,0.00,550.68,146.61" origBoundary="0.000000,0.000000,0.000000,0.000000" projParameter="+proj=tmerc +lat_0=-0.002077956063288407 +lon_0=0.001918923413197709 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m  +vunits=m +no_defs "/>
+  <type id="bidirectional" priority="1" speed="1.39" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" width="3.65"/>
+  <type id="biking" priority="-1" speed="5.56" allow="bicycle" width="1.50"/>
+  <type id="border" priority="0" speed="1.39" disallow="all" discard="1" width="0.10"/>
+  <type id="driving" priority="1" speed="13.89" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" width="3.65"/>
+  <type id="entry" priority="1" speed="22.22" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" width="3.65"/>
+  <type id="exit" priority="1" speed="22.22" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" width="3.65"/>
+  <type id="median" priority="0" speed="1.39" disallow="all" discard="1" width="0.10"/>
+  <type id="mwyEntry" priority="1" speed="22.22" allow="private emergency authority army vip passenger hov taxi bus coach delivery truck trailer motorcycle evehicle custom1 custom2" width="3.65"/>
+  <type id="mwyExit" priority="1" speed="22.22" allow="private emergency authority army vip passenger hov taxi bus coach delivery truck trailer motorcycle evehicle custom1 custom2" width="3.65"/>
+  <type id="none" priority="0" speed="1.39" disallow="all" discard="1" width="1.00"/>
+  <type id="offRamp" priority="1" speed="22.22" allow="private emergency authority army vip passenger hov taxi bus coach delivery truck trailer motorcycle evehicle custom1 custom2" width="3.65"/>
+  <type id="onRamp" priority="1" speed="22.22" allow="private emergency authority army vip passenger hov taxi bus coach delivery truck trailer motorcycle evehicle custom1 custom2" width="3.65"/>
+  <type id="parking" priority="1" speed="1.39" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" width="2.50"/>
+  <type id="rail" priority="3" speed="33.33" allow="rail_urban rail rail_electric rail_fast" width="3.65"/>
+  <type id="restricted" priority="0" speed="13.89" disallow="all" width="3.65"/>
+  <type id="roadWorks" priority="0" speed="1.39" allow="authority" width="3.65"/>
+  <type id="shoulder" priority="0" speed="1.39" disallow="all" discard="1" width="1.00"/>
+  <type id="sidewalk" priority="-2" speed="2.78" allow="pedestrian" width="2.50"/>
+  <type id="special1" priority="1" speed="22.22" allow="custom1" discard="1" width="3.65"/>
+  <type id="special2" priority="1" speed="22.22" allow="custom2" discard="1" width="3.65"/>
+  <type id="special3" priority="1" speed="22.22" allow="custom1 custom2" discard="1" width="3.65"/>
+  <type id="stop" priority="1" speed="13.89" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" width="3.65"/>
+  <type id="tram" priority="2" speed="13.89" allow="tram" width="3.65"/>
+  <edge id=":4.begin_0" function="internal">
+    <lane id=":4.begin_0_0" index="0" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="3.82" length="5.11" width="3.50" shape="10.89,139.09 10.03,140.41 9.15,140.85 8.28,140.42 7.39,139.11"/>
+  </edge>
+  <edge id=":5.end_0" function="internal">
+    <lane id=":5.end_0_0" index="0" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="3.82" length="5.11" width="3.50" shape="6.29,0.01 7.16,-1.31 8.03,-1.75 8.91,-1.32 9.79,-0.01"/>
+  </edge>
+  <edge id=":6_0" function="internal">
+    <lane id=":6_0_0" index="0" allow="pedestrian" speed="4.59" length="4.41" width="2.00" shape="3.03,78.66 2.86,77.36 2.38,76.45 1.59,75.91 0.49,75.75">
+      <param key="origId" value="18_-2"/>
+    </lane>
+    <lane id=":6_0_1" index="1" disallow="all" speed="5.30" length="6.56" width="0.63" shape="4.35,78.65 4.09,76.77 3.36,75.44 2.15,74.66 0.46,74.43">
+      <param key="origId" value="18_-1"/>
+    </lane>
+  </edge>
+  <edge id=":6_2" function="internal">
+    <lane id=":6_2_0" index="0" disallow="all" speed="11.11" length="17.00" width="0.50" shape="4.91,78.65 4.78,61.64">
+      <param key="origId" value="17_-2"/>
+    </lane>
+  </edge>
+  <edge id=":6_3" function="internal">
+    <lane id=":6_3_0" index="0" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="6.91" length="10.34" width="3.50" shape="6.91,78.63 6.49,75.83 5.26,73.85 3.24,72.70 0.41,72.36">
+      <param key="origId" value="22_-1"/>
+    </lane>
+  </edge>
+  <edge id=":6_4" function="internal">
+    <lane id=":6_4_0" index="0" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="17.00" width="3.50" shape="6.91,78.63 6.78,61.63">
+      <param key="origId" value="17_-1"/>
+    </lane>
+  </edge>
+  <edge id=":6_5" function="internal">
+    <lane id=":6_5_0" index="0" allow="pedestrian" speed="5.16" length="5.61" width="2.00" shape="17.88,75.17 16.30,75.42 15.18,76.07 14.51,77.12 14.30,78.57">
+      <param key="origId" value="7_2"/>
+    </lane>
+    <lane id=":6_5_1" index="1" disallow="all" speed="5.80" length="7.71" width="0.63" shape="17.85,73.86 15.70,74.20 14.18,75.10 13.27,76.56 12.98,78.58">
+      <param key="origId" value="7_1"/>
+    </lane>
+    <lane id=":6_5_2" index="2" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="7.30" length="11.40" width="3.50" shape="17.80,71.79 14.55,72.29 12.23,73.59 10.85,75.69 10.41,78.60">
+      <param key="origId" value="9_-1"/>
+    </lane>
+  </edge>
+  <edge id=":6_8" function="internal">
+    <lane id=":6_8_0" index="0" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="17.39" width="3.50" shape="17.80,71.79 0.41,72.36">
+      <param key="origId" value="29_-2"/>
+    </lane>
+    <lane id=":6_8_1" index="1" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="17.39" width="3.50" shape="17.71,68.29 0.33,68.86">
+      <param key="origId" value="29_-1"/>
+    </lane>
+  </edge>
+  <edge id=":6_10" function="internal">
+    <lane id=":6_10_0" index="0" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="8.04" length="14.44" width="3.50" shape="17.71,68.29 12.95,67.98 9.54,66.76 7.48,64.64 6.78,61.63">
+      <param key="origId" value="24_-1"/>
+    </lane>
+  </edge>
+  <edge id=":6_11" function="internal">
+    <lane id=":6_11_0" index="0" disallow="all" speed="11.11" length="17.00" width="0.50" shape="12.28,61.58 12.41,78.59">
+      <param key="origId" value="16_2"/>
+    </lane>
+    <lane id=":6_11_1" index="1" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="17.00" width="3.50" shape="10.28,61.60 10.41,78.60">
+      <param key="origId" value="16_1"/>
+    </lane>
+  </edge>
+  <edge id=":6_13" function="internal">
+    <lane id=":6_13_0" index="0" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="7.99" length="13.88" width="3.50" shape="10.28,61.60 9.68,64.69 7.82,66.93 4.70,68.32 0.33,68.86">
+      <param key="origId" value="35_1"/>
+    </lane>
+  </edge>
+  <edge id="-3" from="6" to="3.end" priority="1" type="sidewalk|shoulder|driving|driving|shoulder|sidewalk" shape="2.40,64.43 0.00,64.49">
+    <lane id="-3_0" index="0" allow="pedestrian" speed="11.11" length="0.22" width="2.00" shape="0.49,75.75 0.27,75.75" type="sidewalk">
+      <param key="origId" value="3_-6"/>
+    </lane>
+    <lane id="-3_1" index="1" disallow="all" speed="11.11" length="0.22" width="0.63" shape="0.46,74.43 0.23,74.43" type="shoulder">
+      <param key="origId" value="3_-5"/>
+    </lane>
+    <lane id="-3_2" index="2" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="0.22" width="3.50" shape="0.41,72.36 0.19,72.37" type="driving">
+      <param key="origId" value="3_-4"/>
+    </lane>
+    <lane id="-3_3" index="3" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="0.22" width="3.50" shape="0.33,68.86 0.10,68.87" type="driving">
+      <param key="origId" value="3_-3"/>
+    </lane>
+    <lane id="-3_4" index="4" disallow="all" speed="11.11" length="0.22" width="0.63" shape="0.28,66.80 0.05,66.80" type="shoulder">
+      <param key="origId" value="3_-2"/>
+    </lane>
+    <lane id="-3_5" index="5" allow="pedestrian" speed="11.11" length="0.22" width="2.00" shape="0.25,65.48 0.02,65.48" type="sidewalk">
+      <param key="origId" value="3_-1"/>
+    </lane>
+  </edge>
+  <edge id="-4" from="4.begin" to="6" priority="1" type="sidewalk|shoulder|shoulder|driving" shape="9.14,139.10 8.66,78.62">
+    <lane id="-4_0" index="0" allow="pedestrian" speed="11.11" length="60.48" width="2.00" shape="3.51,139.14 3.03,78.66" type="sidewalk">
+      <param key="origId" value="4_-4"/>
+    </lane>
+    <lane id="-4_1" index="1" disallow="all" speed="11.11" length="60.48" width="0.63" shape="4.82,139.13 4.35,78.65" type="shoulder">
+      <param key="origId" value="4_-3"/>
+    </lane>
+    <lane id="-4_2" index="2" disallow="all" speed="11.11" length="60.48" width="0.50" shape="5.39,139.13 4.91,78.65" type="shoulder">
+      <param key="origId" value="4_-2"/>
+    </lane>
+    <lane id="-4_3" index="3" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="60.48" width="3.50" shape="7.39,139.11 6.91,78.63" type="driving">
+      <param key="origId" value="4_-1"/>
+    </lane>
+  </edge>
+  <edge id="-5" from="6" to="5.end" priority="1" type="sidewalk|shoulder|shoulder|driving" shape="8.53,61.61 8.04,0.00">
+    <lane id="-5_0" index="0" allow="pedestrian" speed="11.11" length="61.62" width="2.00" shape="2.89,61.66 2.41,0.04" type="sidewalk">
+      <param key="origId" value="5_-4"/>
+    </lane>
+    <lane id="-5_1" index="1" disallow="all" speed="11.11" length="61.62" width="0.63" shape="4.21,61.65 3.72,0.03" type="shoulder">
+      <param key="origId" value="5_-3"/>
+    </lane>
+    <lane id="-5_2" index="2" disallow="all" speed="11.11" length="61.62" width="0.50" shape="4.78,61.64 4.29,0.03" type="shoulder">
+      <param key="origId" value="5_-2"/>
+    </lane>
+    <lane id="-5_3" index="3" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="61.62" width="3.50" shape="6.78,61.63 6.29,0.01" type="driving">
+      <param key="origId" value="5_-1"/>
+    </lane>
+  </edge>
+  <edge id="0" from="0.end" to="0.begin" priority="1" type="sidewalk|shoulder|shoulder|driving|driving|driving|driving|driving|driving|driving|driving|driving|driving|shoulder|shoulder|shoulder|sidewalk" shape="532.02,144.62,11.30 531.40,1.97,11.30">
+    <lane id="0_0" index="0" allow="pedestrian" speed="11.11" length="142.66" width="2.00" shape="72.62,146.64,11.30 72.00,3.98,11.30" type="sidewalk">
+      <param key="origId" value="0_17"/>
+    </lane>
+    <lane id="0_1" index="1" disallow="all" speed="11.11" length="142.66" width="0.63" shape="73.94,146.63,11.30 73.32,3.98,11.30" type="shoulder">
+      <param key="origId" value="0_16"/>
+    </lane>
+    <lane id="0_2" index="2" disallow="all" speed="11.11" length="142.66" width="0.50" shape="74.51,146.63,11.30 73.88,3.98,11.30" type="shoulder">
+      <param key="origId" value="0_15"/>
+    </lane>
+    <lane id="0_3" index="3" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="142.66" width="3.50" shape="76.51,146.62,11.30 75.88,3.97,11.30" type="driving">
+      <param key="origId" value="0_14"/>
+    </lane>
+    <lane id="0_4" index="4" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="142.66" width="50.00" shape="103.26,146.50,11.30 102.63,3.85,11.30" type="driving">
+      <param key="origId" value="0_13"/>
+    </lane>
+    <lane id="0_5" index="5" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="142.66" width="50.00" shape="153.26,146.28,11.30 152.63,3.63,11.30" type="driving">
+      <param key="origId" value="0_12"/>
+    </lane>
+    <lane id="0_6" index="6" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="142.66" width="50.00" shape="203.26,146.07,11.30 202.63,3.41,11.30" type="driving">
+      <param key="origId" value="0_11"/>
+    </lane>
+    <lane id="0_7" index="7" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="142.66" width="50.00" shape="253.26,145.85,11.30 252.63,3.19,11.30" type="driving">
+      <param key="origId" value="0_10"/>
+    </lane>
+    <lane id="0_8" index="8" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="142.66" width="50.00" shape="303.26,145.63,11.30 302.63,2.97,11.30" type="driving">
+      <param key="origId" value="0_9"/>
+    </lane>
+    <lane id="0_9" index="9" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="142.66" width="50.00" shape="353.26,145.41,11.30 352.63,2.75,11.30" type="driving">
+      <param key="origId" value="0_8"/>
+    </lane>
+    <lane id="0_10" index="10" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="142.66" width="50.00" shape="403.26,145.19,11.30 402.63,2.53,11.30" type="driving">
+      <param key="origId" value="0_7"/>
+    </lane>
+    <lane id="0_11" index="11" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="142.66" width="50.00" shape="453.25,144.97,11.30 452.63,2.31,11.30" type="driving">
+      <param key="origId" value="0_6"/>
+    </lane>
+    <lane id="0_12" index="12" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="142.66" width="50.00" shape="503.25,144.75,11.30 502.63,2.09,11.30" type="driving">
+      <param key="origId" value="0_5"/>
+    </lane>
+    <lane id="0_13" index="13" disallow="all" speed="11.11" length="142.66" width="0.50" shape="528.50,144.64,11.30 527.88,1.98,11.30" type="shoulder">
+      <param key="origId" value="0_4"/>
+    </lane>
+    <lane id="0_14" index="14" disallow="all" speed="11.11" length="142.66" width="0.63" shape="529.07,144.64,11.30 528.45,1.98,11.30" type="shoulder">
+      <param key="origId" value="0_3"/>
+    </lane>
+    <lane id="0_15" index="15" disallow="all" speed="11.11" length="142.66" width="0.63" shape="529.71,144.63,11.30 529.08,1.98,11.30" type="shoulder">
+      <param key="origId" value="0_2"/>
+    </lane>
+    <lane id="0_16" index="16" allow="pedestrian" speed="11.11" length="142.66" width="2.00" shape="531.02,144.63,11.30 530.40,1.97,11.30" type="sidewalk">
+      <param key="origId" value="0_1"/>
+    </lane>
+  </edge>
+  <edge id="2" from="2.end" to="6" priority="1" type="sidewalk|shoulder|driving|driving|shoulder|sidewalk" shape="550.66,61.93 37.00,63.58 36.38,63.58 35.37,63.58 34.36,63.59 33.49,63.59 32.48,63.60 31.47,63.61 30.46,63.62 29.45,63.64 28.43,63.66 27.42,63.68 26.41,63.70 25.78,63.71 24.78,63.73 23.78,63.76 18.73,63.88 18.52,63.88 17.60,63.91">
+    <lane id="2_0" index="0" allow="pedestrian" speed="11.11" length="532.93" width="2.00" shape="550.70,73.20 37.03,74.85 36.42,74.85 35.42,74.85 34.43,74.86 33.58,74.86 32.59,74.87 31.60,74.88 30.61,74.89 29.62,74.91 28.63,74.92 27.64,74.94 26.65,74.96 26.04,74.98 25.05,75.00 24.05,75.02 19.00,75.15 18.80,75.15 17.88,75.17" type="sidewalk">
+      <param key="origId" value="2_6 1_-6"/>
+    </lane>
+    <lane id="2_1" index="1" disallow="all" speed="11.11" length="532.93" width="0.63" shape="550.69,71.88 37.03,73.53 36.41,73.53 35.41,73.53 34.42,73.54 33.57,73.55 32.58,73.55 31.59,73.56 30.59,73.58 29.60,73.59 28.61,73.61 27.62,73.63 26.62,73.65 26.01,73.66 25.02,73.68 24.02,73.71 18.97,73.83 18.77,73.83 17.85,73.86" type="shoulder">
+      <param key="origId" value="2_5 1_-5"/>
+    </lane>
+    <lane id="2_2" index="2" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="532.93" width="3.50" shape="550.68,69.81 37.02,71.46 36.40,71.46 35.40,71.47 34.41,71.47 33.56,71.48 32.56,71.49 31.56,71.50 30.57,71.51 29.57,71.52 28.57,71.54 27.58,71.56 26.58,71.58 25.96,71.59 24.97,71.62 23.97,71.64 18.92,71.76 18.72,71.77 17.80,71.79" type="driving">
+      <param key="origId" value="2_4 1_-4"/>
+    </lane>
+    <lane id="2_3" index="3" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="532.93" width="3.50" shape="550.67,66.31 37.01,67.96 36.39,67.96 35.39,67.97 34.39,67.97 33.53,67.98 32.53,67.99 31.52,68.00 30.52,68.01 29.52,68.02 28.51,68.04 27.51,68.06 26.51,68.08 25.88,68.09 24.88,68.12 23.88,68.14 18.84,68.26 18.63,68.27 17.71,68.29" type="driving">
+      <param key="origId" value="2_3 1_-3"/>
+    </lane>
+    <lane id="2_4" index="4" disallow="all" speed="11.11" length="532.93" width="0.63" shape="550.67,64.24 37.00,65.89 36.38,65.90 35.38,65.90 34.37,65.90 33.51,65.91 32.51,65.92 31.50,65.93 30.49,65.94 29.48,65.96 28.48,65.97 27.47,65.99 26.46,66.01 25.84,66.03 24.83,66.05 23.83,66.07 18.79,66.20 18.58,66.20 17.66,66.22" type="shoulder">
+      <param key="origId" value="2_2 1_-2"/>
+    </lane>
+    <lane id="2_5" index="5" allow="pedestrian" speed="11.11" length="532.93" width="2.00" shape="550.66,62.93 37.00,64.58 36.38,64.58 35.37,64.58 34.37,64.59 33.50,64.59 32.49,64.60 31.48,64.61 30.47,64.62 29.46,64.64 28.45,64.66 27.44,64.67 26.43,64.70 25.81,64.71 24.80,64.73 23.80,64.76 18.76,64.88 18.55,64.88 17.63,64.91" type="sidewalk">
+      <param key="origId" value="2_1 1_-1"/>
+    </lane>
+  </edge>
+  <edge id="4" from="6" to="4.begin" priority="1" type="sidewalk|shoulder|shoulder|driving" shape="8.66,78.62 9.14,139.10">
+    <lane id="4_0" index="0" allow="pedestrian" speed="11.11" length="60.48" width="2.00" shape="14.30,78.57 14.78,139.06" type="sidewalk">
+      <param key="origId" value="4_4"/>
+    </lane>
+    <lane id="4_1" index="1" disallow="all" speed="11.11" length="60.48" width="0.63" shape="12.98,78.58 13.46,139.07" type="shoulder">
+      <param key="origId" value="4_3"/>
+    </lane>
+    <lane id="4_2" index="2" disallow="all" speed="11.11" length="60.48" width="0.50" shape="12.41,78.59 12.89,139.07" type="shoulder">
+      <param key="origId" value="4_2"/>
+    </lane>
+    <lane id="4_3" index="3" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="60.48" width="3.50" shape="10.41,78.60 10.89,139.09" type="driving">
+      <param key="origId" value="4_1"/>
+    </lane>
+  </edge>
+  <edge id="5" from="5.end" to="6" priority="1" type="sidewalk|shoulder|shoulder|driving" shape="8.04,0.00 8.53,61.61">
+    <lane id="5_0" index="0" allow="pedestrian" speed="11.11" length="61.62" width="2.00" shape="13.68,-0.04 14.16,61.57" type="sidewalk">
+      <param key="origId" value="5_4"/>
+    </lane>
+    <lane id="5_1" index="1" disallow="all" speed="11.11" length="61.62" width="0.63" shape="12.36,-0.03 12.85,61.58" type="shoulder">
+      <param key="origId" value="5_3"/>
+    </lane>
+    <lane id="5_2" index="2" disallow="all" speed="11.11" length="61.62" width="0.50" shape="11.79,-0.03 12.28,61.58" type="shoulder">
+      <param key="origId" value="5_2"/>
+    </lane>
+    <lane id="5_3" index="3" disallow="pedestrian tram rail_urban rail rail_electric rail_fast ship" speed="11.11" length="61.62" width="3.50" shape="9.79,-0.01 10.28,61.60" type="driving">
+      <param key="origId" value="5_1"/>
+    </lane>
+  </edge>
+  <junction id="0.begin" type="dead_end" x="77.63" y="3.96" z="11.30" incLanes="0_0 0_1 0_2 0_3 0_4 0_5 0_6 0_7 0_8 0_9 0_10 0_11 0_12 0_13 0_14 0_15 0_16" intLanes="" shape="71.00,3.99,11.30 531.40,1.97,11.30"/>
+  <junction id="0.end" type="dead_end" x="78.26" y="146.61" z="11.30" incLanes="" intLanes="" shape="532.02,144.62,11.30 71.62,146.64,11.30"/>
+  <junction id="2.end" type="dead_end" x="550.68" y="68.06" incLanes="" intLanes="" shape="550.66,61.93 550.70,74.20"/>
+  <junction id="3.end" type="dead_end" x="0.14" y="70.62" incLanes="-3_0 -3_1 -3_2 -3_3 -3_4 -3_5" intLanes="" shape="0.29,76.75 0.00,64.49"/>
+  <junction id="4.begin" type="priority" x="9.14" y="139.10" incLanes="4_0 4_1 4_2 4_3" intLanes=":4.begin_0_0" shape="9.14,139.10 15.78,139.05 9.14,139.10">
+    <request index="0" response="0" foes="0" cont="0"/>
+  </junction>
+  <junction id="5.end" type="priority" x="8.04" y="0.00" incLanes="-5_0 -5_1 -5_2 -5_3" intLanes=":5.end_0_0" shape="8.04,-0.00 1.41,0.05 8.04,-0.00">
+    <request index="0" response="0" foes="0" cont="0"/>
+  </junction>
+  <junction id="6" type="priority" x="10.15" y="70.12" incLanes="-4_0 -4_1 -4_2 -4_3 2_0 2_1 2_2 2_3 2_4 2_5 5_0 5_1 5_2 5_3" intLanes=":6_0_0 :6_0_1 :6_2_0 :6_3_0 :6_4_0 :6_5_0 :6_5_1 :6_5_2 :6_8_0 :6_8_1 :6_10_0 :6_11_0 :6_11_1 :6_13_0" shape="2.03,78.67 15.30,78.56 15.58,77.27 15.94,76.80 16.45,76.47 17.10,76.26 17.91,76.17 17.60,63.91 16.25,63.67 15.78,63.35 15.44,62.89 15.24,62.30 15.16,61.56 1.89,61.67 1.72,63.21 1.49,63.76 1.16,64.15 0.74,64.39 0.22,64.48 0.51,76.75 1.35,76.94 1.64,77.21 1.85,77.59 1.98,78.07">
+    <request index="0" response="00000000000000" foes="00000000000000" cont="0"/>
+    <request index="1" response="00000000000000" foes="00000000000000" cont="0"/>
+    <request index="2" response="00001100000000" foes="10001100001000" cont="0"/>
+    <request index="3" response="00001100000100" foes="00001100000100" cont="0"/>
+    <request index="4" response="00011100000000" foes="10011100000000" cont="0"/>
+    <request index="5" response="00000000000000" foes="00000000000000" cont="0"/>
+    <request index="6" response="00000000000000" foes="00000000000000" cont="0"/>
+    <request index="7" response="00000000000000" foes="01100000000000" cont="0"/>
+    <request index="8" response="00000000000000" foes="11100000011100" cont="0"/>
+    <request index="9" response="00000000000000" foes="11100000011100" cont="0"/>
+    <request index="10" response="00000000000000" foes="11100000010000" cont="0"/>
+    <request index="11" response="00011110000000" foes="00011110000000" cont="0"/>
+    <request index="12" response="00011110000000" foes="00011110000000" cont="0"/>
+    <request index="13" response="00011100010100" foes="00011100010100" cont="0"/>
+  </junction>
+  <connection from="-4" to="-3" fromLane="0" toLane="0" via=":6_0_0" dir="r" state="M">
+    <param key="origId" value="18_-2"/>
+  </connection>
+  <connection from="-4" to="-3" fromLane="1" toLane="1" via=":6_0_1" dir="r" state="M">
+    <param key="origId" value="18_-1"/>
+  </connection>
+  <connection from="-4" to="-5" fromLane="2" toLane="2" via=":6_2_0" dir="s" state="m">
+    <param key="origId" value="17_-2"/>
+  </connection>
+  <connection from="-4" to="-3" fromLane="3" toLane="2" via=":6_3_0" dir="r" state="m">
+    <param key="origId" value="22_-1"/>
+  </connection>
+  <connection from="-4" to="-5" fromLane="3" toLane="3" via=":6_4_0" dir="s" state="m">
+    <param key="origId" value="17_-1"/>
+  </connection>
+  <connection from="-5" to="5" fromLane="3" toLane="3" via=":5.end_0_0" dir="t" state="M"/>
+  <connection from="2" to="4" fromLane="0" toLane="0" via=":6_5_0" dir="r" state="M">
+    <param key="origId" value="7_2"/>
+  </connection>
+  <connection from="2" to="4" fromLane="1" toLane="1" via=":6_5_1" dir="r" state="M">
+    <param key="origId" value="7_1"/>
+  </connection>
+  <connection from="2" to="4" fromLane="2" toLane="3" via=":6_5_2" dir="r" state="M">
+    <param key="origId" value="9_-1"/>
+  </connection>
+  <connection from="2" to="-3" fromLane="2" toLane="2" via=":6_8_0" dir="s" state="M">
+    <param key="origId" value="29_-2"/>
+  </connection>
+  <connection from="2" to="-3" fromLane="3" toLane="3" via=":6_8_1" dir="s" state="M">
+    <param key="origId" value="29_-1"/>
+  </connection>
+  <connection from="2" to="-5" fromLane="3" toLane="3" via=":6_10_0" dir="l" state="M">
+    <param key="origId" value="24_-1"/>
+  </connection>
+  <connection from="4" to="-4" fromLane="3" toLane="3" via=":4.begin_0_0" dir="t" state="M"/>
+  <connection from="5" to="4" fromLane="2" toLane="2" via=":6_11_0" dir="s" state="m">
+    <param key="origId" value="16_2"/>
+  </connection>
+  <connection from="5" to="4" fromLane="3" toLane="3" via=":6_11_1" dir="s" state="m">
+    <param key="origId" value="16_1"/>
+  </connection>
+  <connection from="5" to="-3" fromLane="3" toLane="3" via=":6_13_0" dir="l" state="m">
+    <param key="origId" value="35_1"/>
+  </connection>
+  <connection from=":4.begin_0" to="-4" fromLane="0" toLane="3" dir="t" state="M"/>
+  <connection from=":5.end_0" to="5" fromLane="0" toLane="3" dir="t" state="M"/>
+  <connection from=":6_0" to="-3" fromLane="0" toLane="0" dir="r" state="M"/>
+  <connection from=":6_0" to="-3" fromLane="1" toLane="1" dir="r" state="M"/>
+  <connection from=":6_2" to="-5" fromLane="0" toLane="2" dir="s" state="M"/>
+  <connection from=":6_3" to="-3" fromLane="0" toLane="2" dir="r" state="M"/>
+  <connection from=":6_4" to="-5" fromLane="0" toLane="3" dir="s" state="M"/>
+  <connection from=":6_5" to="4" fromLane="0" toLane="0" dir="r" state="M"/>
+  <connection from=":6_5" to="4" fromLane="1" toLane="1" dir="r" state="M"/>
+  <connection from=":6_5" to="4" fromLane="2" toLane="3" dir="r" state="M"/>
+  <connection from=":6_8" to="-3" fromLane="0" toLane="2" dir="s" state="M"/>
+  <connection from=":6_8" to="-3" fromLane="1" toLane="3" dir="s" state="M"/>
+  <connection from=":6_10" to="-5" fromLane="0" toLane="3" dir="l" state="M"/>
+  <connection from=":6_11" to="4" fromLane="0" toLane="2" dir="s" state="M"/>
+  <connection from=":6_11" to="4" fromLane="1" toLane="3" dir="s" state="M"/>
+  <connection from=":6_13" to="-3" fromLane="0" toLane="3" dir="l" state="M"/>
+</net>

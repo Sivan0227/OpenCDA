@@ -324,6 +324,17 @@ class SumoSimulation(object):
                 '--step-length', str(step_length),
                 '--collision.check-junctions'
             ])
+            '''杨沈改过'''
+            # vehicle_ids = ['vehicle1', 'vehicle2', 'vehicle3'] 
+            # for vid in vehicle_ids:
+            #     traci.vehicle.add(vehID=vid,routeID='route1',departLane=4,arrivalLane=4)
+            #     traci.vehicle.setMaxSpeed(vid, 10)
+            #     traci.vehicle.setMinGap(vid, 20)
+            #     traci.vehicle.setLaneChangeMode(vid, 0)
+            # traci.vehicle.add(vehID='front_car',routeID='route2',departLane=3,arrivalLane=3)
+            # traci.vehicle.setSpeed(vehID='front_car' , speed=7)
+            # traci.vehicle.setLaneChangeMode('front_car',0)
+            # traci.vehicle.setColor(vehID='front_car' , )
 
         else:
             logging.info('Connection to sumo server. Host: %s Port: %s', host, port)

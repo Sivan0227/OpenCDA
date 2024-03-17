@@ -185,8 +185,8 @@ class ScenarioManager:
         self.client = \
             carla.Client('localhost', simulation_config['client_port'])
         self.client.set_timeout(10.0)
-        # for i in range(len(self.client.get_available_maps())):
-        #     print(self.client.get_available_maps()[i])
+        for i in range(len(self.client.get_available_maps())):
+            print(self.client.get_available_maps()[i])
 
         if xodr_path:
             self.world = load_customized_world(xodr_path, self.client)
@@ -409,6 +409,7 @@ class ScenarioManager:
                 cav_vehicle_bp.set_attribute('color', '0, 0, 255')
                 vehicle = self.world.spawn_actor(cav_vehicle_bp,
                                                  spawn_transform)
+    
 
                 # create vehicle manager for each cav
                 vehicle_manager = VehicleManager(
@@ -427,7 +428,7 @@ class ScenarioManager:
             destination = carla.Location(x=platoon['destination'][0],
                                          y=platoon['destination'][1],
                                          z=platoon['destination'][2])
-
+            
             platoon_manager.set_destination(destination)
             platoon_manager.update_member_order()
             platoon_list.append(platoon_manager)

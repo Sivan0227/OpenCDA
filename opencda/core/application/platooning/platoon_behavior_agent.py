@@ -18,7 +18,36 @@ from opencda.core.common.misc import \
     compute_distance, get_speed, cal_distance_angle
 from opencda.core.plan.behavior_agent import BehaviorAgent
 
+import math
+def calculate_velocity_components(v, theta_degrees):
+    # 将角度从度转换为弧度
+    theta_radians = math.radians(theta_degrees)
+    
+    # 计算水平和垂直分量
+    v_x = v * math.cos(theta_radians)
+    v_y = v * math.sin(theta_radians)
+    
+    return v_x, v_y
 
+
+def calculate_angle(x1, y1, x2, y2):
+    # 计算两点差值
+    dx = x2 - x1
+    dy = y2 - y1
+    
+    # 使用atan2计算角度（弧度）
+    radians = math.atan2(dy, dx)
+    
+    # 将弧度转换为度
+    degrees = math.degrees(radians)
+
+    degrees = -degrees
+    
+    # 调整角度范围从0到360度
+    if degrees < 0:
+        degrees += 360
+    
+    return degrees
 class PlatooningBehaviorAgent(BehaviorAgent):
     """
     Platoon behavior agent that inherits the single vehicle behavior agent.
@@ -154,7 +183,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         obstacle_veh_loc = leader_front_collision['nearest_veh_info']['pos']
         obstacle_veh_box = leader_front_collision['nearest_veh_info']['bounding_box']
         stop_flag = False
-        # print("before------------->",status)
+        # print("before------------->",status,emergency_collision_status,obstacle_veh_spd,obstacle_veh_loc)
         """首次出现collision风险的情况讨论"""
         
         # 如果头车前有碰撞
@@ -257,11 +286,11 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                                 self.v2x_manager.set_platoon_status(FSM.EMERGENCY_DECELERATING)
                         else:  # 如果没有碰撞
                             self.v2x_manager.set_platoon_status(FSM.MAINTINING)
-                            print("here_1")
+                            # print("here_1")
                     
                 else: # 如果前车已经恢复maintain，本车也恢复
                     if front_vehicle_manager.v2x_manager.get_platoon_status() in [FSM.MAINTINING,FSM.LEADING_MODE ]:
-                        print("here_2")
+                        # print("here_2")
                         self.v2x_manager.set_platoon_status(FSM.MAINTINING)
             elif  status in [FSM.EMERGENCY_LANE_CHANGING,FSM.WAITING_LANE_CHANGING]:
                 if self.vehicle_manager.informed:
@@ -385,12 +414,13 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             return target_speed, target_waypoint
 
         # case 6: leading vehicle behavior
-        if status == FSM.LEADING_MODE:      
+        if status == FSM.LEADING_MODE: 
+            # print('LEADING_MODE')
             return super().run_step(target_speed, collision_detector_enabled,lane_change_allowed=False)
 
         # case7: maintaining status
         if status == FSM.MAINTINING:
-            print('MAINTINING')
+            # print('MAINTINING')
             return self.run_step_maintaining()
 
         # case8: Open Gap status
@@ -513,8 +543,10 @@ class PlatooningBehaviorAgent(BehaviorAgent):
 
             # get front speed
             frontal_speed = frontal_vehicle_manager.agent._ego_speed
+            frontal_y = frontal_vehicle_manager.agent._ego_pos.location.y
 
             ego_trajetory = deque(maxlen=30)
+            # ego_heading= deque(maxlen=30)
 
             ego_loc_x, ego_loc_y, ego_loc_z = \
                 self._ego_pos.location.x, \
@@ -586,6 +618,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 distance = np.sqrt((pos_x - ego_loc_x) **
                                    2 + (pos_y - ego_loc_y) ** 2)
                 velocity = distance / delta_t * 3.6
+                # ego_heading.append(calculate_angle(ego_loc_x,ego_loc_y,pos_x,pos_y))
                 # print("----------------------",velocity)
 
                 ego_trajetory.append([carla.Transform(
@@ -614,6 +647,11 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                     self._ego_pos.location.z
                 # print(ego_trajetory[0][1],ego_trajetory[1][1],ego_trajetory[2][1],ego_trajetory[3][1])
                 ego_trajetory = deque(maxlen=30)
+                yaw = self.vehicle.get_transform().rotation.yaw
+                dir = 1 if -90 < yaw < 90 else -1
+                # print('yaw---------->',yaw,dir)
+                # print(ego_heading)
+                
                 for i in range(tracked_length):
                     delta_t = self.get_local_planner().dt
                     # if leader is slowing down(leader target speed is smaller than
@@ -637,13 +675,17 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                                     dt to keep gap
                         '''
                         delta_t = delta_t + frontal_speedd_diff * 0.0125
+                    # v_x,v_y = calculate_velocity_components(velocity,360-ego_heading[i])
+                    # print('v_x,y-------------->',v_x,v_y,360-ego_heading[i])
                     if i == 0:
-                        pos_x = ego_loc_x + velocity/3.6*delta_t
-                        pos_y = ego_loc_y 
+                        pos_x = ego_loc_x + dir*velocity/3.6*delta_t
+                        # pos_x = ego_loc_x + v_x/3.6*delta_t
+                        pos_y = frontal_y
                         # print("new posx",ego_loc_x,pos_x)
                     else:
-                        pos_x = ego_trajetory[i - 1][0].location.x + velocity/3.6*delta_t
-                        pos_y = ego_loc_y 
+                        pos_x = ego_trajetory[i - 1][0].location.x + dir*velocity/3.6*delta_t
+                        # pos_x = ego_trajetory[i - 1][0].location.x + v_x/3.6*delta_t
+                        pos_y = frontal_y
                     ego_trajetory.append([carla.Transform(
                             carla.Location(pos_x,
                                             pos_y,

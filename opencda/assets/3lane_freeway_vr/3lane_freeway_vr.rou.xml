@@ -1,0 +1,13 @@
+<routes>
+    
+    
+    <route edges="-3 -4 -5" id="route1" />
+    <route edges="-4 -5" id="route2" />
+    
+    <vType Class="passenger" accel="0.5" changeLaneProb="0.0" id="DEFAULT_VEHTYPE" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxspeed="11.1" minGap="2.50" tau="1.0" />
+    <vehicle arrivalLane="3" color="255, 0, 0" depart="0" departLane="3" departSpeed="11.1" id="front_car" route="route2" type="DEFAULT_VEHTYPE" />
+    <flow begin="0.00" departLane="3" departSpeed="13" end="3600.00" from="-3" id="f_0" to="-5" type="DEFAULT_VEHTYPE" vehsPerHour="500" via="-4" />
+    <flow begin="0.00" departLane="4" departSpeed="13" end="3600.00" from="-3" id="f_1" to="-5" type="DEFAULT_VEHTYPE" vehsPerHour="500" via="-4" />
+    <flow begin="0.00" departLane="2" departSpeed="13" end="3600.00" from="-3" id="f_2" to="-5" type="DEFAULT_VEHTYPE" vehsPerHour="500" via="-4" />
+
+</routes>
