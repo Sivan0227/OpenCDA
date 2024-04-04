@@ -356,6 +356,7 @@ class LocalPlanner(object):
 
         # we only need the interpolation points after current position
         s = np.arange(diff_s, sp.s[-1], ds)
+        # print('------------------------',current_location.x,sp.sx.y[0],diff_s,sp.s[-1])
 
         self._long_plan_debug = []
         # print("--------------------------->")
@@ -403,6 +404,7 @@ class LocalPlanner(object):
 
         # sample the trajectory by 0.1 second
         sample_num = 2.0 // dt
+        # print('yyyyyyyyyyy',sample_num,dt)
 
         break_flag = False
         current_speed = current_speed / 3.6
@@ -419,13 +421,14 @@ class LocalPlanner(object):
         # todo: hard-coded, need to be tuned
         acceleration = max(
             min(max_acc, (target_speed / 3.6 - current_speed) / dt), -6.5)
+        # print('acceleration',max_acc,target_speed / 3.6 - current_speed,(target_speed / 3.6 - current_speed) / dt)
 
         for i in range(1, int(sample_num) + 1):
             sample_resolution += current_speed * dt + \
                                  0.5 * acceleration * dt ** 2
             current_speed += acceleration * dt
 
-            # print(sample_resolution)
+            # print('sample_resolution',sample_resolution,sample_resolution // ds - 1, len(rx),rx)
             if int(sample_resolution // ds - 1) >= len(rx):
                 sample_x = rx[-1]
                 sample_y = ry[-1]
@@ -443,6 +446,7 @@ class LocalPlanner(object):
                         self._waypoint_buffer[0][0].transform.location.z +
                         0.5)),
                  target_speed))
+            # print('xxxxxxxxxxxxxxxxxxxxxxxxxxx')
             if break_flag:
                 break
 

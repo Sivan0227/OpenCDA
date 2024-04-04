@@ -22,6 +22,22 @@ def start_process(command, cwd):
     return subprocess.Popen(command, cwd=cwd, start_new_session=True)
 
 
+def create_participant_folder_with_prompt(path, folder_name):
+    
+    folder_path = os.path.join(path, folder_name)
+    
+    # 检查文件夹是否存在
+    if os.path.exists(folder_path):
+        
+        # 文件夹存在
+        print(f"实验者：'{folder_name}'已经存在。")
+        return folder_path
+    
+    # 创建文件夹
+    os.makedirs(folder_path)
+    print(f"已成功创建文件夹 '{folder_name}'。")
+    return folder_path
+
 def create_folder_with_prompt(path, folder_name):
     
     folder_path = os.path.join(path, folder_name)
@@ -43,30 +59,37 @@ def create_folder_with_prompt(path, folder_name):
     os.makedirs(folder_path)
     print(f"已成功创建文件夹 '{folder_name}'。")
     return folder_path
+'cav_speed, cav_time_gap, front_veh_speed, platoon_size'
+discretionary = [
+    [72,0.6,72*0.9,7],[72,0.6,72*0.8,7],[72,0.9,72*0.9,7],[72,0.9,72*0.8,7],[72,1.2,72*0.9,7],[72,1.2,72*0.8,7],             
+    [108,0.6,108*0.9,7],[108,0.6,108*0.8,7],[108,0.9,108*0.9,7],[108,0.9,108*0.8,7],[108,1.2,108*0.9,7],[108,1.2,108*0.8,7],            
+    [72,0,72*0.8,0],[108,0,108*0.8,0]          
+                ]
+mandatory = [
+            [72,0.6,7],[72,0.9,7],[72,1.2,7],
+            [108,0.6,7],[108,0.9,7],[108,1.2,7],
+            [72,1.2,0],[108,1.2,0]
+             ]
 
-"车道1流量,车道2流量,车道3流量,cav车队车头时距,cav车队速度,前车速度,车队数量"
-free = [[500,500,500,1.0,50,40,5],[500,500,500,1.2,50,40,5]]
-force = [[500,500,500,1.0,50,5],[500,500,500,1.2,50,5]]
-
-check_list = {'1':free,'2':force}
-name_list = {'1':'free','2':'force'}
+check_list = {'1':discretionary,'2':mandatory}
+name_list = {'1':'discretionary','2':'mandatory'}
 exp_correct = False
 participant_idx = input('请输入实验者序号: ')
 folder_name = str(participant_idx)
 # print(os.path.dirname(os.path.realpath(__file__)))
-path = 'c:/Users/pc/code_project/OpenCDA/lc_exp_data'
-data_record_dir = create_folder_with_prompt(path, folder_name)
-print('data_record_dir',data_record_dir)
+path = 'c:/Users/pc/code_project/lc_exp_data'
+data_record_dir = create_participant_folder_with_prompt(path, folder_name)
+# print('data_record_dir',data_record_dir)
 
 while not exp_correct:
-    exp_idx = input('请选择换道实验类别，1：自由换到实验，2：强制换道实验: ')
+    exp_idx = input('请选择换道实验类别，1：自由换道实验，2：强制换道实验: ')
     if exp_idx in ['1','2']:
         exp_correct = True
         intput_correct = False
         while not intput_correct:
             for idx,para in enumerate(check_list[exp_idx]):
-                print('参数组',idx+1,": ", para)
-            para_idx= int(input('请选择换道实验的参数组序号: ')) - 1
+                print('参数组',idx,": ", para)
+            para_idx= int(input('请选择换道实验的参数组序号: '))
             try: 
                 para_choosed = check_list[exp_idx][para_idx]
                 intput_correct = True
@@ -92,18 +115,19 @@ opencda_command = ['python','c:/Users/pc/code_project/OpenCDA/opencda.py', '-t',
 opencda_cwd = 'c:/Users/pc/code_project/OpenCDA/'
 sche_command = ['python','c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/schematic_mode_lc.py'] 
 sche_cwd = 'c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/'
-data_log_command =  ['python','c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/start_recording.py','-n','0','-f', 'C:/Users/pc/code_project/OpenCDA/lc_exp_data/{}/{}/{}.log'.format(folder_name,data_file_name,data_file_name)] 
+data_log_command =  ['python','c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/start_recording.py','-n','0','-f', 'C:/Users/pc/code_project/lc_exp_data/{}/{}/{}.log'.format(folder_name,data_file_name,data_file_name)] 
 # data_log_command =  ['python','c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/start_recording.py','-n','0','-f', '{}.log'.format(data_file_name)] 
 data_log_cwd = 'c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/'
 
 # 启动第一个进程
 processes = [start_process(opencda_command, opencda_cwd)]
 
-# 等待5秒
-time.sleep(4)
+# 等待10秒
+time.sleep(10)
 
 # 然后启动其他进程
 processes.append(start_process(sche_command, sche_cwd))
+time.sleep(18)
 processes.append(start_process(data_log_command, data_log_cwd))
 print('启动了所有程序，按ctrl c退出')
 input_thread = threading.Thread(target=monitor_input, args=(processes,))

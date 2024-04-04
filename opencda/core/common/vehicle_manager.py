@@ -251,7 +251,7 @@ class VehicleManager(object):
         # pass position and speed info to controller
         self.controller.update_info(ego_pos, ego_spd)
 
-    def run_step(self, target_speed=None,front_collision=None):
+    def run_step(self, target_speed=None,front_collision=None,vr_vehicle = None):
         """
         Execute one step of navigation.
         """
@@ -263,14 +263,15 @@ class VehicleManager(object):
                                  'pos': None, 
                                  'bounding_box': None}}
         self.map_manager.run_step()
-        
-        target_speed, target_pos = self.agent.run_step(target_speed,front_collision)  
+        self.agent.vr_vehicle = vr_vehicle
+        target_speed, target_pos = self.agent.run_step(target_speed,front_collision,vr_vehicle=vr_vehicle)  
         # print("next_pos---->",self.agent._ego_pos.location.x, target_pos.x, target_pos.y)
         if target_speed == -1000:
             return -1000
         # self.left_block,self.right_block = self.agent.data_collect_check_block() 
         self.collision_flag = self.check_collision(self.localizer.get_ego_pos().location)     
         control = self.controller.run_step(target_speed, target_pos)
+        # print("current_speed",round(self.vehicle.get_velocity().x*3.6,3))
         # print("current_speed",round(self.vehicle.get_velocity().x*3.6,3),"target_speed",round(target_speed,3),"brake",round(control.brake,3))
         # print("location",self.localizer.get_ego_pos().location.x)
         self.target_speed = target_speed

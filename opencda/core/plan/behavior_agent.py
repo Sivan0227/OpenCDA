@@ -94,6 +94,7 @@ class BehaviorAgent(object):
         self._map = carla_map
         self._ego_state = False
         self._ego_follow_state = False
+        self.vr_vehicle = None
 
         # speed related, check yaml file to see the meaning
         self.max_speed = config_yaml['max_speed']
@@ -482,8 +483,9 @@ class BehaviorAgent(object):
         vehicle_state = False
         min_distance = 100000
         target_vehicle = None
-
-        for vehicle in self.obstacle_vehicles:
+        # print('vr_vehicle------------------------------',self.vr_vehicle)
+        obstacle_vehicles = self.obstacle_vehicles + [self.vr_vehicle] if self.vr_vehicle else self.obstacle_vehicles
+        for vehicle in obstacle_vehicles:
             collision_free = self._collision_check.collision_circle_check(
                 rx, ry, ryaw, vehicle, self._ego_speed / 3.6, self._map,
                 adjacent_check=adjacent_check)
@@ -882,7 +884,7 @@ class BehaviorAgent(object):
             is_hazard, obstacle_vehicle, distance = self.collision_manager(
                 rx, ry, ryaw, ego_vehicle_wp)
         car_following_flag = False
-
+        # print('---------------------------------------------------------',is_hazard,obstacle_vehicle,distance)
         if not is_hazard:
             self.hazard_flag = False
 
@@ -940,11 +942,13 @@ class BehaviorAgent(object):
                 return 0, None
 
             target_speed = self.car_following_manager(obstacle_vehicle, distance, target_speed)
+            # print('target_speed',target_speed)
             target_speed, target_loc = self._local_planner.run_step(
                 rx, ry, rk, target_speed=target_speed)
             return target_speed, target_loc
 
         # 8. Normal behavior
+        # print('target_speed',target_speed)
         target_speed, target_loc = self._local_planner.run_step(
             rx, ry, rk, target_speed=self.max_speed - self.speed_lim_dist
             if not target_speed else target_speed)

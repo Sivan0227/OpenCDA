@@ -108,7 +108,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         self.vehicle_manager = weakref.ref(vehicle_manager)()
         # communication manager
         self.v2x_manager = weakref.ref(v2x_manager)()
-
+        self.max_speed = behavior_yaml['max_speed']
         # used for gap keeping
         self.inter_gap = platoon_yaml['inter_gap']
         # used when open a gap
@@ -132,6 +132,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
 
         self.lane_choice = "right"
 
+
         # self.last_platoon = self.v2x_manager.get_platoon_last()
         # self.last_platoon_speed = self.last_platoon.agent._ego_speed
 
@@ -152,6 +153,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             self,
             target_speed=None,
             leader_front_collision=None,
+            vr_vehicle=None,
             collision_detector_enabled=True,
             lane_change_allowed=True):
         """
@@ -185,7 +187,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         stop_flag = False
         # print("before------------->",status,emergency_collision_status,obstacle_veh_spd,obstacle_veh_loc)
         """首次出现collision风险的情况讨论"""
-        
+        self.vr_vehicle = vr_vehicle
         # 如果头车前有碰撞
         if status == FSM.LEADING_MODE and emergency_collision_status:
             dece_needed = self.calcu_decele(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box)
@@ -218,7 +220,18 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         # 如果头车前有碰撞，车队紧急状态，后续分为减速和离队
         if status == FSM.MAINTINING:
             front_vehicle_manager, _=self.v2x_manager.get_platoon_front_rear()
-            if front_vehicle_manager.v2x_manager.get_platoon_status() in [FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING]:
+            if vr_vehicle:
+                front_x_1 = front_vehicle_manager.vehicle.get_location().x 
+                ego_x_1 = self._ego_pos.location.x
+                max_x = max(front_x_1,ego_x_1)
+                min_x = min(front_x_1,ego_x_1)
+                if (min_x < vr_vehicle.get_location().x < max_x
+                    and self._map.get_waypoint(self._ego_pos.location).lane_id == self._map.get_waypoint(vr_vehicle.get_location()).lane_id):
+                    self.v2x_manager.set_platoon_status(FSM.CUT_IN_SINGLE)
+            elif front_vehicle_manager.v2x_manager.get_platoon_status() in [FSM.CUT_IN_SINGLE]:
+                self.v2x_manager.set_platoon_status(FSM.CUT_IN_SINGLE)
+
+            elif front_vehicle_manager.v2x_manager.get_platoon_status() in [FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING]:
                 if self.vehicle_manager.informed:
                         obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box = \
                             self.vehicle_manager.obstacle_veh_loc,\
@@ -432,7 +445,11 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             return self.run_step_emergency_deceleration(obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box,target_speed)
 
         if status == FSM.SINGLE:
-            return super().run_step(85, collision_detector_enabled,lane_change_allowed=False)
+            return super().run_step(target_speed, collision_detector_enabled,lane_change_allowed=False)
+        
+        if status == FSM.CUT_IN_SINGLE:
+            return super().run_step(target_speed, collision_detector_enabled,lane_change_allowed=False)
+        
     def update_information(self, ego_pos, ego_speed, objects):
         """
         Update the perception and localization
@@ -565,6 +582,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             tracked_length = len(frontal_trajectory) - 1 \
                 if not frontal_front_vehicle_manger \
                 else len(frontal_trajectory)
+            # print(tracked_length,frontal_trajectory)
 
             # todo: current not working well on curve
             for i in range(tracked_length):
@@ -631,6 +649,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
 
             if not ego_trajetory:
                 wpt = self._map.get_waypoint(self._ego_pos.location)
+                print('---------------------------------------',wpt,wpt.next(max(2, int(self._ego_speed / 3.6 * 1))))
                 next_wpt = wpt.next(max(2, int(self._ego_speed / 3.6 * 1)))[0]
                 ego_trajetory.append((next_wpt.transform,
                                       self._ego_speed))
@@ -640,7 +659,9 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 if not frontal_front_vehicle_manger \
                 else len(frontal_trajectory)
                 # print(tracked_length,ego_trajetory)
-                velocity = max(ego_trajetory[1][1],0)
+                if tracked_length <=1:
+                    velocity = max(ego_trajetory[0][1],0)
+                else: velocity = max(ego_trajetory[1][1],0)
                 ego_loc_x, ego_loc_y, ego_loc_z = \
                     self._ego_pos.location.x, \
                     self._ego_pos.location.y, \

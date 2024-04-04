@@ -249,7 +249,7 @@ class PlatooningManager(object):
         # update the center location of the platoon
         self.cal_center_loc()
 
-    def run_step(self):
+    def run_step(self,vr_vehicle=None):
         """
         Run one control step for each vehicles.
 
@@ -261,7 +261,7 @@ class PlatooningManager(object):
         control_list = []
         for i in range(len(self.vehicle_manager_list)):
             control = self.vehicle_manager_list[i].run_step(
-                self.leader_target_speed,self.front_collision)
+                self.leader_target_speed,self.front_collision,vr_vehicle =vr_vehicle)
             control_list.append(control)
         if control_list[0] == -1000:
             return control_list

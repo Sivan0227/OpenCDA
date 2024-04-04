@@ -3,11 +3,43 @@
     
     <route edges="-3 -4 -5" id="route1" />
     <route edges="-4 -5" id="route2" />
+    <route edges="-5" id="route4" />
+
+    <route edges="11 12 7 6" id="route3" />
+    <route edges="7 6" id="route5" />
+
+    <vType Class="passenger" accel="0.5" carFollowModel="IDM" changeLaneProb="0.0" id="background" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="10" />
+    <vType Class="passenger" accel="5" carFollowModel="IDM" changeLaneProb="0.0" id="DEFAULT_VEHTYPE" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="16.0" />
+    <vType Class="passenger" accel="50" carFollowModel="IDM" changeLaneProb="0.0" id="discretionary_hdv_flow" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="40.0" />
+    <vType Class="passenger" accel="20" carFollowModel="IDM" changeLaneProb="0.0" id="discretionary_only_hdv_flow" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="20.0" />
+    <vType Class="passenger" accel="20" carFollowModel="IDM" changeLaneProb="0.0" id="mandatory_hdv_flow" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="40.0" />
+    <vType Class="passenger" accel="20" carFollowModel="IDM" changeLaneProb="0.0" id="mandatory_only_hdv_flow" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="20.0" />
+
+    <vehicle arrivalLane="2" color="255, 0, 0" depart="0" departLane="2" departPos="200.0" departSpeed="16.0" id="front_car" route="route2" type="DEFAULT_VEHTYPE" />
+
+
+    <vehicle arrivalLane="3" color="255, 0, 0" depart="0" departLane="3" departPos="160" departSpeed="10.0" id="discretionary_only_hdv1" route="route4" type="discretionary_only_hdv_flow" />
+    <vehicle arrivalLane="3" color="255, 0, 0" depart="0" departLane="3" departPos="140" departSpeed="10.0" id="discretionary_only_hdv2" route="route4" type="discretionary_only_hdv_flow" />	
+    <vehicle arrivalLane="3" color="255, 0, 0" depart="0" departLane="3" departPos="120" departSpeed="10.0" id="discretionary_only_hdv3" route="route4" type="discretionary_only_hdv_flow" />
+    <vehicle arrivalLane="3" color="255, 0, 0" depart="0" departLane="3" departPos="100" departSpeed="10.0" id="discretionary_only_hdv4" route="route4" type="discretionary_only_hdv_flow" />	
+    <vehicle arrivalLane="3" color="255, 0, 0" depart="0" departLane="3" departPos="80" departSpeed="10.0" id="discretionary_only_hdv5" route="route4" type="discretionary_only_hdv_flow" />
+    <vehicle arrivalLane="3" color="255, 0, 0" depart="0" departLane="3" departPos="60" departSpeed="10.0" id="discretionary_only_hdv6" route="route4" type="discretionary_only_hdv_flow" />	
+    <vehicle arrivalLane="3" color="255, 0, 0" depart="0" departLane="3" departPos="40" departSpeed="10.0" id="discretionary_only_hdv7" route="route4" type="discretionary_only_hdv_flow" />
+	
+    <vehicle arrivalLane="3" color="255, 0, 0" depart="0" departLane="3" departPos="15" departSpeed="14.0" id="discretionary_hdv1" route="route2" type="discretionary_hdv_flow" />
+    <vehicle arrivalLane="3" color="255, 0, 0" depart="0" departLane="3" departPos="1" departSpeed="14.0" id="discretionary_hdv2" route="route2" type="discretionary_hdv_flow" />	
+
+    <vehicle arrivalLane="4" color="255, 0, 0" depart="0" departLane="4" departPos="-335" departSpeed="20.0" id="mandatory_only_hdv1" route="route5" type="mandatory_only_hdv_flow" />
+    <vehicle arrivalLane="4" color="255, 0, 0" depart="0" departLane="4" departPos="-355" departSpeed="20.0" id="mandatory_only_hdv2" route="route5" type="mandatory_only_hdv_flow" />	
+    <vehicle arrivalLane="4" color="255, 0, 0" depart="0" departLane="4" departPos="-375" departSpeed="20.0" id="mandatory_only_hdv3" route="route5" type="mandatory_only_hdv_flow" />
+    <vehicle arrivalLane="4" color="255, 0, 0" depart="0" departLane="4" departPos="-395" departSpeed="20.0" id="mandatory_only_hdv4" route="route5" type="mandatory_only_hdv_flow" />	
+    <vehicle arrivalLane="4" color="255, 0, 0" depart="0" departLane="4" departPos="-415" departSpeed="20.0" id="mandatory_only_hdv5" route="route5" type="mandatory_only_hdv_flow" />	
+    <vehicle arrivalLane="4" color="255, 0, 0" depart="0" departLane="4" departPos="-435" departSpeed="20.0" id="mandatory_only_hdv6" route="route5" type="mandatory_only_hdv_flow" />	
+    <vehicle arrivalLane="4" color="255, 0, 0" depart="0" departLane="4" departPos="-455" departSpeed="20.0" id="mandatory_only_hdv7" route="route5" type="mandatory_only_hdv_flow" />
+
+    <vehicle arrivalLane="4" color="255, 0, 0" depart="0" departLane="4" departPos="-820" departSpeed="14.0" id="mandatory_hdv1" route="route3" type="mandatory_hdv_flow" />
+    <vehicle arrivalLane="4" color="255, 0, 0" depart="0" departLane="4" departPos="-840" departSpeed="14.0" id="mandatory_hdv2" route="route3" type="mandatory_hdv_flow" />	
+
     
-    <vType Class="passenger" accel="0.5" changeLaneProb="0.0" id="DEFAULT_VEHTYPE" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxspeed="11.1" minGap="2.50" tau="1.0" />
-    <vehicle arrivalLane="3" color="255, 0, 0" depart="0" departLane="3" departSpeed="11.1" id="front_car" route="route2" type="DEFAULT_VEHTYPE" />
-    <flow begin="0.00" departLane="3" departSpeed="13" end="3600.00" from="-3" id="f_0" to="-5" type="DEFAULT_VEHTYPE" vehsPerHour="500" via="-4" />
-    <flow begin="0.00" departLane="4" departSpeed="13" end="3600.00" from="-3" id="f_1" to="-5" type="DEFAULT_VEHTYPE" vehsPerHour="500" via="-4" />
-    <flow begin="0.00" departLane="2" departSpeed="13" end="3600.00" from="-3" id="f_2" to="-5" type="DEFAULT_VEHTYPE" vehsPerHour="500" via="-4" />
 
 </routes>

@@ -47,13 +47,20 @@ platoon_base:
 scenario:
   platoon_list:
     - name: platoon1
-      destination: [-474.57496094, -15, 0.3] #反向
+      destination: [1931.036875,4.33, 0.3] #正向
       members: # the first one is regarded as leader by default
-
-        #反向
+        #正向
         - name: cav1
-          spawn_position: [1200, -15, 0.3, 0, 180, 0]# x, y, z, roll, yaw, pitch
+          spawn_position: [160, 4.33, 0.3, 0, 0, 0] # x, y, z, roll, yaw, pitch
         - name: cav2
-          spawn_position: [1220, -15, 0.3, 0, 180, 0] 
+          spawn_position: [140, 4.33, 0.3, 0, 0, 0] 
         - name: cav3
-          spawn_position: [1240, -15, 0.3, 0, 180, 0] 
+          spawn_position: [120, 4.33, 0.3, 0, 0, 0]
+        - name: cav4
+          spawn_position: [100, 4.33, 0.3, 0, 0, 0]
+        - name: cav5
+          spawn_position: [80, 4.33, 0.3, 0, 0, 0] # x, y, z, roll, yaw, pitch
+        - name: cav6
+          spawn_position: [60, 4.33, 0.3, 0, 0, 0]
+        - name: cav7
+          spawn_position: [40, 4.33, 0.3, 0, 0, 0] # x, y, z, roll, yaw, pitch

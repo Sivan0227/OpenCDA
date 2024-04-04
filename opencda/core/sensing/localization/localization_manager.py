@@ -206,6 +206,7 @@ class LocalizationManager(object):
         if not self.activate:
             self._ego_pos = self.vehicle.get_transform()
             self._speed = get_speed(self.vehicle)
+            # print('self._speed',self._speed)
         else:
             speed_true = get_speed(self.vehicle)
             speed_noise = self.add_speed_noise(speed_true)

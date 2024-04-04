@@ -52,6 +52,6 @@ scenario:
         - name: cav1
           spawn_position: [-1593.718125, 396.75527344, 0.3, 0, 173, 0]# x, y, z, roll, yaw, pitch
         - name: cav2
-          spawn_position: [-1583.08078125, 397.46929688, 0.3, 0, 190, 0] 
+          spawn_position: [-1573.08078125, 397.46929688, 0.3, 0, 190, 0] 
 
 
