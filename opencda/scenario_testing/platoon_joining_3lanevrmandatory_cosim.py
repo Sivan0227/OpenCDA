@@ -30,7 +30,7 @@ def run_scenario(opt, scenario_params):
         info = json.load(json_file)
     data_file_name = info['data_file_name']
     traj_data_record_dir = info['traj_data_record_dir']
-    print('traj_data_record_dir',traj_data_record_dir)
+    # print('traj_data_record_dir',traj_data_record_dir)
     para_list = info['para']
     current_path = os.path.dirname(os.path.realpath(__file__))
     sumo_cfg_name = os.path.join(
@@ -90,19 +90,6 @@ def run_scenario(opt, scenario_params):
         mandatory_only_hdv7.set('route', 'route3')
         mandatory_hdv1.set('departPos', str(-815))
         mandatory_hdv2.set('departPos', str(-835))
-
-    #设置车流量，改变车流方向
-    # f_0 = root.find('.//flow[@id = "f_0"]')
-    # f_1 = root.find('.//flow[@id = "f_1"]')
-    # f_2 = root.find('.//flow[@id = "f_2"]')
-    # f_0.set('vehsPerHour', str(para_list[3]))
-    # f_1.set('vehsPerHour', str(para_list[4]))
-    # f_2.set('vehsPerHour', str(para_list[5]))
-    # for flow in [f_0,f_1,f_2]:  # -3,-5,-4
-    #     flow.set('from', str(11))
-    #     flow.set('to', str(6))
-    #     flow.set('via', str(7))
-
 
     scenario_params = add_current_time(scenario_params)
     #更改车队长度，车队最大速度，间距

@@ -280,7 +280,6 @@ class VehicleManager(object):
             self.data_dumper.run_step(self.perception_manager,
                                       self.localizer,
                                       self.agent)
-
         return control
 
     def destroy(self):

@@ -47,7 +47,6 @@ def find_ego_vehicle(world: carla.libcarla.World) -> Optional[carla.libcarla.Veh
         )
         for i, ego in enumerate(available_ego_vehicles):
             print(f"\t[{i}] - {ego.id}")
-        print()
         ego_choice = f"Pick EgoVehicle to spawn [0-{len(available_ego_vehicles) - 1}]: "
         i: int = int(input(ego_choice))
         assert 0 <= i < len(available_ego_vehicles)
@@ -217,6 +216,7 @@ class CoScenarioManager(ScenarioManager):
         # carla-->sumo sync
         # -----------------
         self.world.tick()
+        # print('carla tick',self.world.get_settings().fixed_delta_seconds)
         
 
         # Update data structures for the current frame.

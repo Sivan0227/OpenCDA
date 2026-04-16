@@ -484,7 +484,7 @@ class BehaviorAgent(object):
         min_distance = 100000
         target_vehicle = None
         # print('vr_vehicle------------------------------',self.vr_vehicle)
-        obstacle_vehicles = self.obstacle_vehicles + [self.vr_vehicle] if self.vr_vehicle else self.obstacle_vehicles
+        obstacle_vehicles = self.obstacle_vehicles
         for vehicle in obstacle_vehicles:
             collision_free = self._collision_check.collision_circle_check(
                 rx, ry, ryaw, vehicle, self._ego_speed / 3.6, self._map,
@@ -499,6 +499,20 @@ class BehaviorAgent(object):
                 if distance < min_distance:
                     min_distance = distance
                     target_vehicle = vehicle
+        if self.vr_vehicle:
+            collision_free = self._collision_check.collision_circle_check(
+                rx, ry, ryaw, self.vr_vehicle, self._ego_speed / 3.6, self._map,
+                adjacent_check=adjacent_check)
+            if not collision_free:
+                vehicle_state = True
+
+                # the vehicle length is typical 3 meters,
+                # so we need to consider that when calculating the distance
+                distance = positive(dist(self.vr_vehicle) - 3)
+
+                if distance < min_distance:
+                    min_distance = distance
+                    target_vehicle = self.vr_vehicle
 
         return vehicle_state, target_vehicle, min_distance
 

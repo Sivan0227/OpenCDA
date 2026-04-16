@@ -63,4 +63,4 @@ scenario:
         - name: cav6
           spawn_position: [60, 4.33, 0.3, 0, 0, 0]
         - name: cav7
-          spawn_position: [40, 4.33, 0.3, 0, 0, 0] # x, y, z, roll, yaw, pitch
+          spawn_position: [50, 4.33, 0.3, 0, 0, 0] # x, y, z, roll, yaw, pitch

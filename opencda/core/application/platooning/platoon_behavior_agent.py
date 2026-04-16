@@ -225,9 +225,15 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 ego_x_1 = self._ego_pos.location.x
                 max_x = max(front_x_1,ego_x_1)
                 min_x = min(front_x_1,ego_x_1)
-                if (min_x < vr_vehicle.get_location().x < max_x
-                    and self._map.get_waypoint(self._ego_pos.location).lane_id == self._map.get_waypoint(vr_vehicle.get_location()).lane_id):
-                    self.v2x_manager.set_platoon_status(FSM.CUT_IN_SINGLE)
+                dis_y = abs(vr_vehicle.get_location().y - self._ego_pos.location.y)
+                y_threshold = 2.0
+                if (min_x < vr_vehicle.get_location().x < max_x):
+                    # print(self._map.get_waypoint(self._ego_pos.location).lane_id == self._map.get_waypoint(vr_vehicle.get_location()).lane_id,dis_y)
+                    if self._map.get_waypoint(self._ego_pos.location).lane_id == self._map.get_waypoint(vr_vehicle.get_location()).lane_id:
+                        self.v2x_manager.set_platoon_status(FSM.CUT_IN_SINGLE)
+                    elif dis_y < y_threshold:
+                        self.v2x_manager.set_platoon_status(FSM.CUT_IN_SINGLE)
+                        #要跟跟驰算法中的碰撞检查横向检查保持一致
             elif front_vehicle_manager.v2x_manager.get_platoon_status() in [FSM.CUT_IN_SINGLE]:
                 self.v2x_manager.set_platoon_status(FSM.CUT_IN_SINGLE)
 

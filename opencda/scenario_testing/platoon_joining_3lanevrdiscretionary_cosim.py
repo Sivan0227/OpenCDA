@@ -104,18 +104,6 @@ def run_scenario(opt, scenario_params):
 
         discretionary_hdv1.set('departPos', str(20))
 
-    #设置车流量，改变车流方向
-    # f_0 = root.find('.//flow[@id = "f_0"]')
-    # f_1 = root.find('.//flow[@id = "f_1"]')
-    # f_2 = root.find('.//flow[@id = "f_2"]')
-    # f_0.set('vehsPerHour', str(para_list[4]))
-    # f_1.set('vehsPerHour', str(para_list[5]))
-    # f_2.set('vehsPerHour', str(para_list[6]))
-    # for flow in [f_0,f_1,f_2]:  # 11,6,7
-    #     flow.set('from', str(-3))
-    #     flow.set('to', str(-5))
-    #     flow.set('via', str(-4))
-
 
     scenario_params = add_current_time(scenario_params)
     #更改车队长度，车队最大速度，间距
@@ -168,6 +156,7 @@ def run_scenario(opt, scenario_params):
 
         if have_cav:
             while True:
+                # start_time = time.time()
                 # simulation tick
                 scenario_manager.tick()
                 vr_vehicle = sim_api.find_ego_vehicle(scenario_manager.world)
@@ -175,16 +164,20 @@ def run_scenario(opt, scenario_params):
                 for platoon in platoon_list:
                     platoon.update_information()
                     platoon.run_step(vr_vehicle)
-                    platoon
 
                 trigger = True  # 后续可加入触发机制，以免无用预热数据也保存
                 if trigger:
                     data_record_manager.tick(count,platoon_list,vr_vehicle)
                 time_count += 1*dt
                 count += 1
+                # end_time = time.time()
+                # sleep_time = dt - (end_time - start_time)
+                # if sleep_time > 0:
+                #     time.sleep(sleep_time)
         else:
             while True:
                 # simulation tick
+                # start_time = time.time()
                 scenario_manager.tick()
                 vr_vehicle = sim_api.find_ego_vehicle(scenario_manager.world)
 
@@ -192,7 +185,11 @@ def run_scenario(opt, scenario_params):
                 if trigger:
                     data_record_manager.tick(count,platoon_list,vr_vehicle)
                 time_count += 1*dt
-                count += 1            
+                count += 1
+                # end_time = time.time()
+                # sleep_time = dt - (end_time - start_time)
+                # if sleep_time > 0:
+                #     time.sleep(sleep_time)          
 
 
 

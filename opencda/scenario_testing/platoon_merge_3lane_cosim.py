@@ -64,10 +64,6 @@ def run_scenario(opt, scenario_params):
             EvaluationManager(scenario_manager.cav_world,
                               script_name='split_3lane_long_cosim',
                               current_time=scenario_params['current_time'])
-        data_record_manager = \
-            DataRecordManager(scenario_manager,
-                              script_name='split_3lane_long_cosim',
-                              current_time=scenario_params['current_time'])
 
         spectator = scenario_manager.world.get_spectator()
         pt_num = len(platoon_list[0].vehicle_manager_list)
@@ -119,9 +115,9 @@ def run_scenario(opt, scenario_params):
                 for i in single_cav_list:
                     print("single",i.v2x_manager.platooning_plugin.status)
             print("--->end")
-            trigger = True  # 后续可加入触发机制，以免无用预热数据也保存
-            if trigger:
-                data_record_manager.tick(count,platoon_list,vr_vehicle)
+            # trigger = True  # 后续可加入触发机制，以免无用预热数据也保存
+            # if trigger:
+            #     data_record_manager.tick(count,platoon_list,vr_vehicle)
             time += 1*dt
             count += 1
 
@@ -129,7 +125,7 @@ def run_scenario(opt, scenario_params):
 
     finally:
         eval_manager.evaluate(veh_info=all_info)
-        data_record_manager.output()
+        # data_record_manager.output()
         scenario_manager.close()
 
         for platoon in platoon_list:

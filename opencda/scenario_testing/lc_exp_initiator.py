@@ -7,7 +7,8 @@ import sys
 import os
 import shutil
 import time
-
+import pygetwindow as gw
+import pyautogui
 def monitor_input(processes):
     while True:
         user_input = input()
@@ -21,6 +22,14 @@ def start_process(command, cwd):
     # 启动子进程并返回进程对象
     return subprocess.Popen(command, cwd=cwd, start_new_session=True)
 
+def monitor_processes(processes):
+    # 等待除游戏程序外的所有进程完成
+    for proc in processes[1:]:
+        proc.wait()
+    # 结束游戏程序
+    processes[0].terminate()
+    os.system('taskkill /f /im CarlaUE4-Win64-Shipping.exe')
+    print("游戏程序已关闭")
 
 def create_participant_folder_with_prompt(path, folder_name):
     
@@ -108,42 +117,45 @@ exp_lc_info = {'para':para_choosed,'traj_data_record_dir':traj_data_record_dir,'
 with open('exp_lc_info.json', "w") as f:
     json.dump(exp_lc_info, f)
 
-# print('data_file_name',data_file_name)
-# print('traj_data_record_dir',traj_data_record_dir)
+
+carla_command = ['C:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty exp/0.9.13-dirty/WindowsNoEditor/CarlaUE4.exe','-vr'] 
+carla_cwd = 'C:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty exp/0.9.13-dirty/WindowsNoEditor'
+
 
 opencda_command = ['python','c:/Users/pc/code_project/OpenCDA/opencda.py', '-t', 'platoon_joining_3lanevr{}_cosim'.format(name_list[exp_idx]), '-v', '0.9.12'] 
 opencda_cwd = 'c:/Users/pc/code_project/OpenCDA/'
-sche_command = ['python','c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/schematic_mode_lc.py'] 
-sche_cwd = 'c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/'
-data_log_command =  ['python','c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/start_recording.py','-n','0','-f', 'C:/Users/pc/code_project/lc_exp_data/{}/{}/{}.log'.format(folder_name,data_file_name,data_file_name)] 
+sche_command = ['python','c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty exp/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/schematic_mode_lc.py'] 
+sche_cwd = 'c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty exp/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/'
+data_log_command =  ['python','c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty exp/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/start_recording.py','-n','0','-f', 'C:/Users/pc/code_project/lc_exp_data/{}/{}/{}.log'.format(folder_name,data_file_name,data_file_name)] 
 # data_log_command =  ['python','c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/start_recording.py','-n','0','-f', '{}.log'.format(data_file_name)] 
-data_log_cwd = 'c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/'
+data_log_cwd = 'c:/CarlaDReyeVR/carla/Build/UE4Carla/0.9.13-dirty exp/0.9.13-dirty/WindowsNoEditor/PythonAPI/examples/'
+
+
+processes = [start_process(carla_command, carla_cwd)]
+
+
+time.sleep(10)
 
 # 启动第一个进程
-processes = [start_process(opencda_command, opencda_cwd)]
-
+processes.append(start_process(opencda_command, opencda_cwd))
+# 获取特定窗口
+win = gw.getWindowsWithTitle('CarlaUE4')[0]
+win.activate()
+# 移动窗口到新的位置
+# win.moveTo(2700,0)  # 这里的2000, 100是新位置的坐标，你可以根据需要调整
 # 等待10秒
 time.sleep(10)
 
 # 然后启动其他进程
 processes.append(start_process(sche_command, sche_cwd))
-time.sleep(18)
+time.sleep(15)
 processes.append(start_process(data_log_command, data_log_cwd))
 print('启动了所有程序，按ctrl c退出')
-input_thread = threading.Thread(target=monitor_input, args=(processes,))
-input_thread.start()
 
-# 等待所有子进程结束
-for process in processes:
-    process.wait()
+monitor_thread = threading.Thread(target=monitor_processes, args=(processes,))
+monitor_thread.start()
 
-# 确保输入线程也结束
-input_thread.join()
-
-
-
-
-
-
-
+# 主线程继续其它任务或进入等待状态
+monitor_thread.join()
+print("所有脚本已执行完毕，程序结束")
 

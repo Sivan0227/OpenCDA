@@ -10,10 +10,10 @@
 
     <vType Class="passenger" accel="0.5" carFollowModel="IDM" changeLaneProb="0.0" id="background" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="10" />
     <vType Class="passenger" accel="5" carFollowModel="IDM" changeLaneProb="0.0" id="DEFAULT_VEHTYPE" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="16.0" />
-    <vType Class="passenger" accel="50" carFollowModel="IDM" changeLaneProb="0.0" id="discretionary_hdv_flow" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="40.0" />
-    <vType Class="passenger" accel="20" carFollowModel="IDM" changeLaneProb="0.0" id="discretionary_only_hdv_flow" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="20.0" />
-    <vType Class="passenger" accel="20" carFollowModel="IDM" changeLaneProb="0.0" id="mandatory_hdv_flow" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="40.0" />
-    <vType Class="passenger" accel="20" carFollowModel="IDM" changeLaneProb="0.0" id="mandatory_only_hdv_flow" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="20.0" />
+    <vType Class="passenger" accel="50" carFollowModel="IDM" changeLaneProb="0.0" id="discretionary_hdv_flow" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="40.0" sigma="1" speedFactor="normc(1,0.1,0.2,2)" />
+    <vType Class="passenger" accel="20" carFollowModel="IDM" changeLaneProb="0.0" id="discretionary_only_hdv_flow" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="20.0" sigma="1" speedFactor="normc(1,0.1,0.2,2)" />
+    <vType Class="passenger" accel="20" carFollowModel="IDM" changeLaneProb="0.0" id="mandatory_hdv_flow" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="40.0" sigma="1" speedFactor="normc(1,0.1,0.2,2)" />
+    <vType Class="passenger" accel="20" carFollowModel="IDM" changeLaneProb="0.0" id="mandatory_only_hdv_flow" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="20.0" sigma="1" speedFactor="normc(1,0.1,0.2,2)" />
 
     <vehicle arrivalLane="2" color="255, 0, 0" depart="0" departLane="2" departPos="200.0" departSpeed="16.0" id="front_car" route="route2" type="DEFAULT_VEHTYPE" />
 

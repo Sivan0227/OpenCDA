@@ -7,7 +7,8 @@ description: |-
 world:
   sync_mode: true
   client_port: 2000
-  fixed_delta_seconds: 0.1
+  fixed_delta_seconds: 0.1 # 没问题用这个
+  # fixed_delta_seconds: 0.05 # 如果觉得驾驶体验比较飘、场景运行速度快，用这个
   seed: 11 # seed for numpy and random
   weather:
     sun_altitude_angle: 15 # 90 is the midday and -90 is the midnight
@@ -106,7 +107,7 @@ vehicle_base:
       col_thresh: 1
     emergency_detector: # emergency split
       lat_thresh: 1
-      ttc_thresh: 2.5
+      ttc_thresh: 0.1 # 2.5
       ttc_threshold_for_data_collect: 5
     stuck_dector:
       len_thresh: 500
@@ -185,7 +186,7 @@ platoon_base:
   max_dece: 9
   accept_dece: 9
   lat_thresh: 1
-  ttc_threshold: 2.5
+  ttc_threshold: 0.1 # 2.5
   open_gap: 1.2 # open gap
   emgc_lc_time: 2 # s
   warm_up_speed: 55 #55 required speed before cooperative merging

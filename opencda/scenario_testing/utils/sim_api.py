@@ -325,7 +325,6 @@ class ScenarioManager:
 
             cav_vehicle_bp.set_attribute('color', '0, 0, 255')
             vehicle = self.world.spawn_actor(cav_vehicle_bp, spawn_transform)
-
             # create vehicle manager for each cav
             vehicle_manager = VehicleManager(
                 vehicle, cav_config, application,
