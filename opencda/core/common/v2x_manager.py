@@ -348,13 +348,16 @@ class V2XManager(object):
         """
         return self.platooning_plugin.leader
     
-    def check_in_platoon(self,pos,needed_check_vm):
-        while needed_check_vm.v2x_manager.get_platoon_front_rear()[0]:
-            vm = needed_check_vm.v2x_manager.get_platoon_front_rear()[0]
+    def check_in_platoon(self, pos, needed_check_vm):
+        # [OPT#9a] Cache get_platoon_front_rear()[0] to avoid calling it twice per loop iteration.
+        # [OPT#9b] Use abs() on y-axis diff — original (pos.y - loc.y) <= 1 would miss vehicles
+        #          to the right (smaller y), causing false negatives in platoon member detection.
+        vm = needed_check_vm.v2x_manager.get_platoon_front_rear()[0]
+        while vm:
             loc = vm.v2x_manager.get_ego_pos().location
-            if abs(pos.x - loc.x) <= 1 and (pos.y - loc.y)<= 1:
+            if abs(pos.x - loc.x) <= 1 and abs(pos.y - loc.y) <= 1:
                 return True
-            needed_check_vm = vm
+            vm = vm.v2x_manager.get_platoon_front_rear()[0]
         return False
     
     def inform_rear_veh_collision(self,obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box):

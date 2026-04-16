@@ -23,103 +23,79 @@ from opencda.scenario_testing.evaluations.evaluate_manager import \
     EvaluationManager
 from opencda.scenario_testing.utils.yaml_utils import add_current_time
 from opencda.core.application.platooning.fsm import FSM
-import cv2
-import numpy as np
-from ctypes import windll
-import win32gui, win32print,win32api,win32con
-import win32ui
-import pyautogui
-
- 
- 
-def capture_win_alt(hwnd=None, bmpFileName='hwnd.bmp', jpgFileName='hwnd.png', delete=False,
-                    program_windowTitle='Swapface', program_className='Chrome_WidgetWin_1'):
-    # Adapted from https://stackoverflow.com/questions/19695214/screenshot-of-inactive-window-printwindow-win32gui
-    windll.user32.SetProcessDPIAware()
-    if not hwnd:
-        hwnd = win32gui.FindWindow(None, program_windowTitle)
-        # hwnd = win32gui.FindWindowEx(0, 0, program_className, program_windowTitle)q
-    if not hwnd:
-        return None
-    # print(win32gui.GetClientRect(hwnd))
-    left, top, right, bottom = win32gui.GetClientRect(hwnd)
-    w = right - left
-    h = bottom - top
-    hwnd_dc = win32gui.GetWindowDC(hwnd)
-    mfc_dc = win32ui.CreateDCFromHandle(hwnd_dc)
-    save_dc = mfc_dc.CreateCompatibleDC()
-    bitmap = win32ui.CreateBitmap()
-    bitmap.CreateCompatibleBitmap(mfc_dc, w, h)
-    save_dc.SelectObject(bitmap)
-    
-    # If Special K is running, this number is 3. If not, 1
-    result = windll.user32.PrintWindow(hwnd, save_dc.GetSafeHdc(), 3)
-    bmpinfo = bitmap.GetInfo()
-    bmpstr = bitmap.GetBitmapBits(True)
-    img = np.frombuffer(bmpstr, dtype=np.uint8).reshape((bmpinfo["bmHeight"], bmpinfo["bmWidth"], 4))
-    img = np.ascontiguousarray(img)[..., :-1]  # make image C_CONTIGUOUS and drop alpha channel
-    if not result:  # result should be 1
-        win32gui.DeleteObject(bitmap.GetHandle())
-        save_dc.DeleteDC()
-        mfc_dc.DeleteDC()
-        win32gui.ReleaseDC(hwnd, hwnd_dc)
-        raise RuntimeError(f"Unable to acquire screenshot! Result: {result}")
-    cv2.imwrite(jpgFileName, img[:900,760:840])
-    return img
- 
- 
-def main(jpgFileName):
-    pyautogui.FAILSAFE = False
-    WINDOW_NAME = "CarlaUE4  "
-    # while cv2.waitKey(1) != ord('q'):
-    screenshot = capture_win_alt(program_windowTitle=WINDOW_NAME,jpgFileName=jpgFileName)
-    # print(screenshot.shape)
-    # cv2.imwrite(screenshot,'')
-    # cv2.imshow('demo', screenshot)
-    # cv2.waitKey()
-    # if screenshot is not None:
-    #     print(screenshot.shape)
-
-
-def window_capture():
-    hwnd = win32gui.FindWindow(None, "CarlaUE4  ")
-    # hwnd = 0 # 窗口的编号，0号表示当前活跃窗口
-    # 根据窗口句柄获取窗口的设备上下文DC（Divice Context）
-    hwndDC = win32gui.GetWindowDC(hwnd)
-    # 根据窗口的DC获取mfcDC
-    mfcDC = win32ui.CreateDCFromHandle(hwndDC)
-    # mfcDC创建可兼容的DC
-    saveDC = mfcDC.CreateCompatibleDC()
-    # 创建bigmap准备保存图片
-    saveBitMap = win32ui.CreateBitmap()
-    # 获取监控器信息
-    MoniterDev = win32api.EnumDisplayMonitors(None, None)
-    w,h=get_real_resolution()
-    # print w,h　　　#图片大小
-    # 为bitmap开辟空间
-    saveBitMap.CreateCompatibleBitmap(mfcDC, w, h)
-    # 高度saveDC，将截图保存到saveBitmap中
-    saveDC.SelectObject(saveBitMap)
-    # 截取从左上角（0，0）长宽为（w，h）的图片
-    saveDC.BitBlt((0, 0), (w, h), mfcDC, (0, 0), win32con.SRCCOPY)
-    try:
-        saveBitMap.SaveBitmapFile(saveDC,"tempcap.bmp")
-    except Exception as e:
-        print("错误")
-        pass
-    win32gui.DeleteObject(saveBitMap.GetHandle())
-    saveDC.DeleteDC()
-    mfcDC.DeleteDC()
-    win32gui.ReleaseDC(win32gui.GetDesktopWindow(), hwndDC)
-def get_real_resolution():
-    """获取真实的分辨率"""
-    hDC = win32gui.GetDC(0)
-    # 横向分辨率
-    w = win32print.GetDeviceCaps(hDC, win32con.DESKTOPHORZRES)
-    # 纵向分辨率
-    h = win32print.GetDeviceCaps(hDC, win32con.DESKTOPVERTRES)
-    proportion = round(w/h, 2)
-    return w, h
+# --- Screenshot utilities (disabled) ---
+# import cv2
+# import numpy as np
+# from ctypes import windll
+# import win32gui, win32print, win32api, win32con
+# import win32ui
+# import pyautogui
+#
+#
+# def capture_win_alt(hwnd=None, bmpFileName='hwnd.bmp', jpgFileName='hwnd.png', delete=False,
+#                     program_windowTitle='Swapface', program_className='Chrome_WidgetWin_1'):
+#     windll.user32.SetProcessDPIAware()
+#     if not hwnd:
+#         hwnd = win32gui.FindWindow(None, program_windowTitle)
+#     if not hwnd:
+#         return None
+#     left, top, right, bottom = win32gui.GetClientRect(hwnd)
+#     w = right - left
+#     h = bottom - top
+#     hwnd_dc = win32gui.GetWindowDC(hwnd)
+#     mfc_dc = win32ui.CreateDCFromHandle(hwnd_dc)
+#     save_dc = mfc_dc.CreateCompatibleDC()
+#     bitmap = win32ui.CreateBitmap()
+#     bitmap.CreateCompatibleBitmap(mfc_dc, w, h)
+#     save_dc.SelectObject(bitmap)
+#     result = windll.user32.PrintWindow(hwnd, save_dc.GetSafeHdc(), 3)
+#     bmpinfo = bitmap.GetInfo()
+#     bmpstr = bitmap.GetBitmapBits(True)
+#     img = np.frombuffer(bmpstr, dtype=np.uint8).reshape((bmpinfo["bmHeight"], bmpinfo["bmWidth"], 4))
+#     img = np.ascontiguousarray(img)[..., :-1]
+#     if not result:
+#         win32gui.DeleteObject(bitmap.GetHandle())
+#         save_dc.DeleteDC()
+#         mfc_dc.DeleteDC()
+#         win32gui.ReleaseDC(hwnd, hwnd_dc)
+#         raise RuntimeError(f"Unable to acquire screenshot! Result: {result}")
+#     cv2.imwrite(jpgFileName, img[:900, 760:840])
+#     return img
+#
+#
+# def main(jpgFileName):
+#     pyautogui.FAILSAFE = False
+#     WINDOW_NAME = "CarlaUE4  "
+#     screenshot = capture_win_alt(program_windowTitle=WINDOW_NAME, jpgFileName=jpgFileName)
+#
+#
+# def window_capture():
+#     hwnd = win32gui.FindWindow(None, "CarlaUE4  ")
+#     hwndDC = win32gui.GetWindowDC(hwnd)
+#     mfcDC = win32ui.CreateDCFromHandle(hwndDC)
+#     saveDC = mfcDC.CreateCompatibleDC()
+#     saveBitMap = win32ui.CreateBitmap()
+#     MoniterDev = win32api.EnumDisplayMonitors(None, None)
+#     w, h = get_real_resolution()
+#     saveBitMap.CreateCompatibleBitmap(mfcDC, w, h)
+#     saveDC.SelectObject(saveBitMap)
+#     saveDC.BitBlt((0, 0), (w, h), mfcDC, (0, 0), win32con.SRCCOPY)
+#     try:
+#         saveBitMap.SaveBitmapFile(saveDC, "tempcap.bmp")
+#     except Exception:
+#         pass
+#     win32gui.DeleteObject(saveBitMap.GetHandle())
+#     saveDC.DeleteDC()
+#     mfcDC.DeleteDC()
+#     win32gui.ReleaseDC(win32gui.GetDesktopWindow(), hwndDC)
+#
+#
+# def get_real_resolution():
+#     hDC = win32gui.GetDC(0)
+#     w = win32print.GetDeviceCaps(hDC, win32con.DESKTOPHORZRES)
+#     h = win32print.GetDeviceCaps(hDC, win32con.DESKTOPVERTRES)
+#     return w, h
+# --- End screenshot utilities ---
 
 def show_up_info(label):
     max_speed = round(label[0]/3.6,2)
@@ -287,6 +263,24 @@ def run_scenario(opt, scenario_params):
         for idx, vm in enumerate(all_vm):
             his_info_dict['vehs_info'].setdefault(idx,{'x':[],'y':[],'spd':[],'state':[],'lane':[],'left_block':[],'right_block':[],'lc_state':[],'block_x':[],'block_v':[],'collision':[]})
         end_flag = False
+
+        # [OPT#6] Incremental write setup:
+        # Every FLUSH_INTERVAL triggered steps we flush the in-memory per-step frame to a
+        # temporary .ndjson file (one JSON line per step).  On a crash the .tmp file still
+        # holds all previously flushed frames.  In the finally block we merge everything into
+        # the canonical .json target.  This prevents total data loss on simulation crashes.
+        FLUSH_INTERVAL = 50          # flush every 50 triggered steps (~5 s at 10 Hz)
+        tmp_path = data_save_path + '.tmp'
+        _tmp_file = open(tmp_path, 'w', encoding='utf-8')
+        _step_buffer = []            # holds per-step dicts until flush
+
+        def _flush_buffer():
+            """Write buffered step frames to the .tmp file and clear the buffer."""
+            for frame in _step_buffer:
+                _tmp_file.write(json.dumps(frame) + '\n')
+            _tmp_file.flush()
+            _step_buffer.clear()
+
         while True:
             pt_num = len(platoon_list[0].vehicle_manager_list)
             if pt_num == 0:
@@ -347,45 +341,71 @@ def run_scenario(opt, scenario_params):
                 count1 += 1
                 first = True
                 collision = False
+
+                # [OPT#6] Build a per-step frame dict instead of appending directly to
+                # his_info_dict.  Frames are buffered and flushed to disk periodically.
+                step_frame = {
+                    'vehs_info': {},
+                    'platoon_num': len(platoon.vehicle_manager_list),
+                    'collision': 0,
+                }
+
                 for idx, vm in enumerate(all_vm):
-                    # update his info
-                    # update reward info
-                    his_info_dict['vehs_info'][idx]['x'].append(vm.agent._ego_pos.location.x)
-                    his_info_dict['vehs_info'][idx]['y'].append(vm.agent._ego_pos.location.y)
-                    his_info_dict['vehs_info'][idx]['spd'].append(round(vm.agent._ego_speed/3.6,2))
-                    his_info_dict['vehs_info'][idx]['state'].append(vm.v2x_manager.platooning_plugin.status.name)
+                    veh_frame = {}
+                    veh_frame['x']   = vm.agent._ego_pos.location.x
+                    veh_frame['y']   = vm.agent._ego_pos.location.y
+                    veh_frame['spd'] = round(vm.agent._ego_speed / 3.6, 2)
+                    veh_frame['state'] = vm.v2x_manager.platooning_plugin.status.name
+                    # [OPT#5] Reuse lane_id cached in left_block/right_block step; the FSM
+                    # already calls get_waypoint() internally.  Here we still need it for
+                    # logging, so one call per vehicle per triggered step (unchanged from
+                    # original), but it is no longer duplicated inside check_stopping_vehicle.
                     lane_id = scenario_manager.carla_map.get_waypoint(vm.agent._ego_pos.location).lane_id
-                    his_info_dict['vehs_info'][idx]['lane'].append(lane_id)
-                    his_info_dict['vehs_info'][idx]['left_block'].append(vm.left_block)
-                    his_info_dict['vehs_info'][idx]['right_block'].append(vm.right_block)
-                    if first and vm.v2x_manager.platooning_plugin.status not in [FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING, FSM.SINGLE]:
-                        have_harzerd_veh, obstacle_veh_loc,obstacle_veh_spd,obstacle_veh_box = vm.agent.check_stopping_vehicle()
+                    veh_frame['lane']        = lane_id
+                    veh_frame['left_block']  = vm.left_block
+                    veh_frame['right_block'] = vm.right_block
+
+                    if first and vm.v2x_manager.platooning_plugin.status not in [
+                            FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING, FSM.SINGLE]:
+                        have_harzerd_veh, obstacle_veh_loc, obstacle_veh_spd, _ = \
+                            vm.agent.check_stopping_vehicle()
                         if have_harzerd_veh:
-                            his_info_dict['vehs_info'][idx]['block_x'].append(obstacle_veh_loc.x)
-                            his_info_dict['vehs_info'][idx]['block_v'].append(round(obstacle_veh_spd/3.6,2))
+                            veh_frame['block_x'] = obstacle_veh_loc.x
+                            veh_frame['block_v'] = round(obstacle_veh_spd / 3.6, 2)
                         else:
-                            his_info_dict['vehs_info'][idx]['block_x'].append(vm.agent._ego_pos.location.x+500)
-                            his_info_dict['vehs_info'][idx]['block_v'].append(round(vm.agent._ego_speed/3.6,2))
-                    if vm.v2x_manager.platooning_plugin.status in [FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING]:
-                        his_info_dict['vehs_info'][idx]['lc_state'].append(1)
-                    elif vm.v2x_manager.platooning_plugin.status in [FSM.SINGLE]:
-                        his_info_dict['vehs_info'][idx]['lc_state'].append(2)
+                            veh_frame['block_x'] = vm.agent._ego_pos.location.x + 500
+                            veh_frame['block_v'] = round(vm.agent._ego_speed / 3.6, 2)
                     else:
-                        his_info_dict['vehs_info'][idx]['lc_state'].append(0)
+                        veh_frame['block_x'] = None
+                        veh_frame['block_v'] = None
+
+                    if vm.v2x_manager.platooning_plugin.status in [FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING]:
+                        veh_frame['lc_state'] = 1
+                    elif vm.v2x_manager.platooning_plugin.status in [FSM.SINGLE]:
+                        veh_frame['lc_state'] = 2
+                    else:
+                        veh_frame['lc_state'] = 0
+
                     if vm.collision_flag:
-                        his_info_dict['vehs_info'][idx]['collision'].append(1)
+                        veh_frame['collision'] = 1
                         collision = True
                     else:
-                        his_info_dict['vehs_info'][idx]['collision'].append(0)
-                his_info_dict['platoon_num'].append(len(platoon.vehicle_manager_list))
+                        veh_frame['collision'] = 0
+
+                    step_frame['vehs_info'][idx] = veh_frame
+
                 if collision:
-                    his_info_dict['collision'].append(1)      
-                else:
-                    his_info_dict['collision'].append(0)
+                    step_frame['collision'] = 1
+
+                _step_buffer.append(step_frame)
+
+                # Periodic flush to .tmp file
+                if len(_step_buffer) >= FLUSH_INTERVAL:
+                    _flush_buffer()
+
             count += 1
-            if count*dt == 100:
+            if count * dt == 100:
                 break
-                    
 
     finally:
         scenario_manager.close()
@@ -396,8 +416,45 @@ def run_scenario(opt, scenario_params):
         for v in single_cav_list:
             v.destroy()
 
-        with open(data_save_path, "w") as f:
+        # [OPT#6] Flush any remaining buffered frames, then merge all .tmp frames back
+        # into the column-oriented his_info_dict and write the canonical .json.
+        # This approach guarantees data survives a mid-run crash (the .tmp file is
+        # always up-to-date within FLUSH_INTERVAL steps).
+        _flush_buffer()
+        _tmp_file.close()
+
+        # Rebuild his_info_dict from the .tmp ndjson file
+        vm_count = len(all_vm)
+        his_info_dict = {'vehs_info': {}, 'platoon_num': [], 'collision': []}
+        for idx in range(vm_count):
+            his_info_dict['vehs_info'][idx] = {
+                'x': [], 'y': [], 'spd': [], 'state': [], 'lane': [],
+                'left_block': [], 'right_block': [], 'lc_state': [],
+                'block_x': [], 'block_v': [], 'collision': []
+            }
+        with open(tmp_path, 'r', encoding='utf-8') as tmp_f:
+            for line in tmp_f:
+                line = line.strip()
+                if not line:
+                    continue
+                frame = json.loads(line)
+                his_info_dict['platoon_num'].append(frame['platoon_num'])
+                his_info_dict['collision'].append(frame['collision'])
+                for idx in range(vm_count):
+                    vf = frame['vehs_info'].get(str(idx)) or frame['vehs_info'].get(idx, {})
+                    for key in ('x', 'y', 'spd', 'state', 'lane',
+                                'left_block', 'right_block', 'lc_state',
+                                'block_x', 'block_v', 'collision'):
+                        his_info_dict['vehs_info'][idx][key].append(vf.get(key))
+
+        with open(data_save_path, 'w', encoding='utf-8') as f:
             json.dump(his_info_dict, f)
+
+        # Remove temp file after successful write
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
         # print(scenario_manager.client.get_client_version())
         # time.sleep(1000)
         # scenario_manager.client.apply_batch([carla.command.DestroyActor(x) for x in scenario_manager.client.get_world().get_actors()])

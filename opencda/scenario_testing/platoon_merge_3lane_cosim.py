@@ -31,11 +31,10 @@ def run_scenario(opt, scenario_params):
 
         # sumo conifg file path
         current_path = os.path.dirname(os.path.realpath(__file__))
-        # xodr_path = os.path.join(current_path,
-        #                          '../assets/3lane_freeway_complete/'
-        #                          '3lane_freeway_complete.xodr')
+        xodr_path = os.path.join(current_path,
+                                 '../assets/3lane_freeway_complete/'
+                                 '3lane_freeway_complete.xodr')
         town = None
-        xodr_path = None
         # town = "3lane_freeway_long_modified"
         # town = "3lane_freeway_no_tree"
         sumo_cfg = os.path.join(current_path,
@@ -54,13 +53,13 @@ def run_scenario(opt, scenario_params):
         # create platoon members
         platoon_list = \
             scenario_manager.create_platoon_manager(
-                map_helper=map_api.spawn_helper_2lanefree,
+                map_helper=map_api.spawn_helper_2lanefree_complete,
                 data_dump=False)
 
         single_cav_list = \
             scenario_manager.create_vehicle_manager(application=['platooning'],
                                                     map_helper=map_api.
-                                                    spawn_helper_2lanefree)
+                                                    spawn_helper_2lanefree_complete)
 
         # create evaluation manager
         eval_manager = \
