@@ -1811,13 +1811,20 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             acc = self.accept_dece
             frontal_trajectory = frontal_vehicle_manager. \
                 agent.get_local_planner().get_trajectory()
-            front_spd = frontal_vehicle_manager.agent._next_spd
+            # Use the measured front speed rather than the front vehicle's
+            # planned _next_spd; _next_spd can jump during emergency planning
+            # and causes followers to brake too aggressively.
+            front_spd = obstacle_veh_spd
             expected_gap = (dis_inter_gap-self.emergency_safey_gap)*front_spd/(110) + self.emergency_safey_gap
             # logger.debug(obstacle_veh_loc)
             # logger.debug(self._ego_speed,front_spd,self._ego_speed,distance,expected_gap,self.cftb_dece)
             # logger.debug("----->",dis_inter_gap,front_spd,distance,expected_gap)
-            # acc = (self._ego_speed/3.6-front_spd/3.6)**2/(2*(distance-expected_gap))
-            acc = (self._ego_speed/3.6*(front_spd-self._ego_speed)/3.6/(2*(distance-expected_gap)))**2/self.cftb_dece
+            ego_speed_ms = self._ego_speed / 3.6
+            front_speed_ms = front_spd / 3.6
+            available_gap = max(distance - expected_gap, 0.1)
+            closing_speed = max(ego_speed_ms - front_speed_ms, 0.0)
+            acc = (ego_speed_ms * closing_speed /
+                   (2 * available_gap)) ** 2 / self.cftb_dece
             # logger.debug(self._ego_speed,front_spd,self._ego_speed,distance,expected_gap,self.cftb_dece)
             # logger.debug(acc)
             acc = min(acc,self.accept_dece)

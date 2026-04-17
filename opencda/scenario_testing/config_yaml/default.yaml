@@ -181,7 +181,7 @@ carla_traffic_manager:
 
 # define the platoon basic characteristics
 platoon_base:
-  dec_algo: phc # idm, hard_code, phc, cacc, non-ah-idm, non-phc
+  dec_algo: idm # idm, hard_code, phc, cacc, non-ah-idm, non-phc
   centralized_collision_avoidance:
     enabled: false # if true, use one-shot centralized braking baseline
     max_dece: 4.8 # upper bound of centralized braking deceleration, m/s^2

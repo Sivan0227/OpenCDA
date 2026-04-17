@@ -29,11 +29,27 @@
     <!-- Emergency braking vehicle: departs ahead of platoon, stops at SUMO x~904 y~254.4 (-38.0.00_3 endPos=50) -->
     <vType id="stop_type" decel="9" minGap="2.00" maxSpeed="25" tau="0.6"/>
     <route id="stop_route" edges="-37.0.00 -38.0.00"/>
+    <!-- Option A: constant-speed vehicle (no stop). Uncomment to use instead of stop version. -->
+    <!-- <vType id="const_type" decel="9" minGap="2.00" maxSpeed="25" tau="0.6" speedFactor="1.0" speedDev="0"/> -->
+    <!-- <vehicle id="stop_v" type="const_type" route="stop_route" depart="0"
+             departPos="0" departLane="3" departSpeed="20"
+             arrivalLane="3" color="255,0,0"/> -->
+
+    <!-- Option B (active): emergency braking / stop version -->
     <vehicle id="stop_v" type="stop_type" route="stop_route" depart="0"
              departPos="90" departLane="3" departSpeed="20"
              arrivalLane="3" color="255,0,0">
         <stop lane="-38.0.00_3" endPos="50" until="30"/>
     </vehicle>
+
+    <!-- Option C: two-stage gradual deceleration (20 -> 12 -> 5 m/s). Uncomment to use. -->
+    <!-- <vType id="slowdown_type" decel="3" minGap="2.00" maxSpeed="25" tau="0.6" speedFactor="1.0" speedDev="0"/> -->
+    <!-- <vehicle id="stop_v" type="slowdown_type" route="stop_route" depart="0"
+             departPos="0" departLane="3" departSpeed="20"
+             arrivalLane="3" color="255,165,0">
+        <stop lane="-37.0.00_3" endPos="200" speed="12"/>
+        <stop lane="-38.0.00_3" endPos="50"  speed="5"/>
+    </vehicle> -->
 
      <flow id="flow_0_l3" begin="30.00" departLane="3" departSpeed="15"  departPos="random"
           from="-35.0.00" to="5.0.00" end="4800.00" vehsPerHour="800.00" type="DEFAULT_VEHTYPE"/>

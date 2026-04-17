@@ -1,0 +1,86 @@
+*** Begin Patch
+*** Update File: lidar_hud_topdown.py
+@@
+ # ---------------------------------------------------------------------------
+ # Top-down scene colors
+ # ---------------------------------------------------------------------------
+-_TD_BG       = (18,  20,  28)
+-_TD_SIDEWALK = (35,  38,  48)
+-_TD_ROAD     = (50,  54,  65)
+-_TD_MARKING  = (95, 100, 115)
++_TD_BG       = (0,   0,   0)
++_TD_SIDEWALK = (136, 138, 133)
++_TD_ROAD     = (46,  52,  54)
++_TD_MARKING  = (255, 255, 255)
+ _TD_LEADER   = (255, 200,  50)
+ _TD_PLATOON  = (80,  180, 255)
+ _TD_OTHER    = (160,  70, 200)
+ _TD_TEXT     = (200, 205, 215)
+ _TD_TITLE    = (140, 200, 255)
+ _TD_SCALE    = (80,   85, 105)
+@@
+     _CACHE_DIR = os.path.join("cache", "no_rendering_mode")
+     _BASE_PPM  = 12          # pixels per metre (reduced for large maps)
+     _MAX_PX    = (1 << 14) - 1   # maximum pygame surface dimension
++    _RENDER_STYLE = "official_rect_v1"
+@@
+-        # Cache key: SHA-1 of the OpenDRIVE XML (changes only when map changes)
++        # Cache key: include both map content and render style version.
++        # This prevents stale cached maps from surviving palette/render changes.
+         opendrive = carla_map.to_opendrive()
+-        h = hashlib.sha1(opendrive.encode()).hexdigest()
++        h = hashlib.sha1((opendrive + self._RENDER_STYLE).encode()).hexdigest()
+         map_name = carla_map.name.split('/')[-1]
+         fname = f"{map_name}_{h}.tga"
+         fpath = os.path.join(self._CACHE_DIR, fname)
+@@
+         # Pass 2 — road surface
+         for wps in road_sets:
+             poly = edge_polygon(wps)
+             if len(poly) > 2:
+-                pygame.draw.polygon(surf, _TD_ROAD, poly, 5)
+                 pygame.draw.polygon(surf, _TD_ROAD, poly)
+@@
+     def _draw_topdown_panel(self, ox, oy, pw, ph):
+@@
+-        """
+-        Heading-up aerial view filling the entire (pw × ph) panel.
+-
+-        Follows the no_rendering_mode.py hero-mode pipeline:
+-          1. Build a square "hero surface" in map-pixel space centred on the
+-             leader, containing the pre-rendered road map + pygame vehicle
+-             graphics.
+-          2. rotozoom the hero surface so the leader's heading points upward
+-             (angle = leader_yaw + 90, identical to no_rendering_mode.py).
+-          3. smoothscale the rotated result to fill (pw × ph) exactly —
+-             no circular mask, no border, just a clean rectangle.
+-        """
++        """
++        Heading-up aerial view in a rectangular panel.
++
++        Keep the current world coverage exactly the same as before:
++          1. Build a square hero surface in map-pixel space centered on leader.
++          2. Rotate so leader faces up.
++          3. Preserve aspect ratio, then center-crop into the rectangular panel.
++
++        This avoids the non-uniform stretch that made the map look unlike the
++        stock no_rendering_mode style, while keeping panel size and visible
++        range unchanged.
++        """
+@@
+-        rotated = pygame.transform.rotozoom(hero_surf, leader_yaw + 90.0, 1.0)
+-        filled  = pygame.transform.smoothscale(rotated, (pw, ph))
+-        surf.blit(filled, (0, 0))
++        rotated = pygame.transform.rotozoom(hero_surf, leader_yaw + 90.0, 1.0)
++
++        # Preserve aspect ratio. Scale until the rotated image fully covers
++        # the target panel, then center-crop to (pw, ph).
++        rw, rh = rotated.get_size()
++        scale = max(pw / rw, ph / rh)
++        sw, sh = max(1, int(rw * scale)), max(1, int(rh * scale))
++        scaled = pygame.transform.smoothscale(rotated, (sw, sh))
++
++        crop_x = (sw - pw) // 2
++        crop_y = (sh - ph) // 2
++        surf.blit(scaled, (-crop_x, -crop_y))
+*** End Patch
