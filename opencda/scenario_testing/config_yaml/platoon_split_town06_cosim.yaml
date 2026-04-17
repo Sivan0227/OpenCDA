@@ -49,6 +49,9 @@ sumo:
 platoon_base:
   max_capacity: 10
   inter_gap: 0.6 # desired time gap
+  phc_compression_time: 0.8 # faster PHC gap compression based on 22:57 trajectory
+  phc_gap_gain: 0.85 # stronger gap-closing feedback for PHC
+  phc_speed_gain: 0.35 # lower speed damping so the gap can close before standstill
   open_gap: 1.5 # open gap
   warm_up_speed: 55 # required speed before cooperative merging
 

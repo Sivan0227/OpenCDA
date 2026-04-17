@@ -478,7 +478,7 @@ class LidarHUD:
         self.font_label = pygame.font.SysFont("Arial", 17, bold=True)
         self.font_info  = pygame.font.SysFont("Arial", 13)
         self.font_small = pygame.font.SysFont("Arial", 11)
-        self.font_td_label = pygame.font.SysFont("Arial", 24, bold=True)
+        self.font_td_label = pygame.font.SysFont("Arial", 22, bold=True)
         self.font_td_title = pygame.font.SysFont("Arial", 22, bold=True)
         self.font_td_scale = pygame.font.SysFont("Arial", 22, bold=True)
 
