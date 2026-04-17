@@ -592,10 +592,12 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                         delta_t = delta_t + frontal_speedd_diff * 0.0125
                     if i == 0:
                         pos_x = ego_loc_x + velocity/3.6*delta_t
-                        pos_y = ego_loc_y
+                        pos_y = (frontal_trajectory[i][0].location.y +
+                                 inter_gap / delta_t * ego_loc_y) / (1 + inter_gap / delta_t)
                     else:
                         pos_x = ego_trajetory[i - 1][0].location.x + velocity/3.6*delta_t
-                        pos_y = ego_loc_y
+                        pos_y = (frontal_trajectory[i][0].location.y +
+                                 inter_gap / delta_t * ego_trajetory[i-1][0].location.y) / (1 + inter_gap / delta_t)
                     ego_trajetory.append([carla.Transform(
                             carla.Location(pos_x,
                                             pos_y,
