@@ -32,13 +32,21 @@ class PlanDebugHelper(object):
 
     """
 
-    def __init__(self, actor_id):
+    def __init__(self, actor_id, dt=0.05):
         self.actor_id = actor_id
         self.speed_list = [[]]
         self.acc_list = [[]]
         self.ttc_list = [[]]
+        self.dt = dt
 
         self.count = 0
+
+    def set_dt(self, dt):
+        """
+        Update the sampling interval used for acceleration calculation.
+        """
+        if dt and dt > 0:
+            self.dt = dt
 
     def update(self, ego_speed, ttc):
         """
@@ -56,9 +64,9 @@ class PlanDebugHelper(object):
             if len(self.speed_list[0]) <= 1:
                 self.acc_list[0].append(0)
             else:
-                # todo: time-step hardcoded
                 self.acc_list[0].append(
-                    (self.speed_list[0][-1] - self.speed_list[0][-2]) / 0.05)
+                    (self.speed_list[0][-1] - self.speed_list[0][-2]) /
+                    self.dt)
             self.ttc_list[0].append(ttc)
 
     def evaluate(self):

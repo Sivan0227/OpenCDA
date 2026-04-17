@@ -372,6 +372,10 @@ class PerceptionManager:
         self.lidar_visualize = config_yaml['lidar']['visualize']
         self.global_position = config_yaml['global_position'] \
             if 'global_position' in config_yaml else None
+        self.server_detection_range = config_yaml.get(
+            'server_detection_range', 150)
+        self.server_detection_range_data_dump = config_yaml.get(
+            'server_detection_range_data_dump', 120)
 
         self.cav_world = weakref.ref(cav_world)()
         ml_manager = cav_world.ml_manager
@@ -581,8 +585,8 @@ class PerceptionManager:
         world = self.carla_world
 
         vehicle_list = world.get_actors().filter("*vehicle*")
-        # todo: hard coded
-        thresh = 150 if not self.data_dump else 120
+        thresh = self.server_detection_range_data_dump \
+            if self.data_dump else self.server_detection_range
 
         vehicle_list = [v for v in vehicle_list if self.dist(v) < thresh and
                         v.id != self.id]

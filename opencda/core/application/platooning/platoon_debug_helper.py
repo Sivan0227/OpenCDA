@@ -26,8 +26,8 @@ class PlatoonDebugHelper(PlanDebugHelper):
         The list containing distance gap(s) of all time-steps.
     """
 
-    def __init__(self, actor_id):
-        super(PlatoonDebugHelper, self).__init__(actor_id)
+    def __init__(self, actor_id, dt=0.05):
+        super(PlatoonDebugHelper, self).__init__(actor_id, dt)
 
         self.time_gap_list = [[]]
         self.dist_gap_list = [[]]

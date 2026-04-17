@@ -7,6 +7,7 @@ Evaluation manager.
 # License: TDG-Attribution-NonCommercial-NoDistrib
 
 import os
+import csv
 from datetime import datetime
 from opencda.scenario_testing.evaluations.utils import lprint
 import matplotlib.pyplot as plt
@@ -46,7 +47,61 @@ class EvaluationManager(object):
         if not os.path.exists(self.eval_save_path):
             os.makedirs(self.eval_save_path)
 
-    def evaluate(self,veh_info = None):
+    def save_trajectory_csv(self, veh_info, sumo_veh_info):
+        """
+        将 CAV（all_info）和 SUMO HDV（sumo_veh_info）的轨迹数据合并写入单个 CSV。
+
+        CSV 列：vehicle_type, vehicle_id, frame, x, y, lane_id, road_id, spd, tgt_spd, status
+        - vehicle_type: 'CAV' 或 'HDV'
+        - vehicle_id  : CAV 用 carla_actor_id（整数），HDV 用 carla_actor_id（整数）
+        - frame       : 数据帧序号（从 0 开始，对应采集时的第几帧）
+        - spd/tgt_spd/status 仅 CAV 有值，HDV 填空字符串
+        """
+        csv_path = os.path.join(self.eval_save_path, 'trajectory.csv')
+        fieldnames = ['vehicle_type', 'vehicle_id', 'frame',
+                      'x', 'y', 'lane_id', 'road_id',
+                      'spd', 'tgt_spd', 'status']
+        with open(csv_path, 'w', newline='') as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+
+            # CAV 行
+            for idx, info in enumerate(veh_info):
+                n_frames = len(info.get('x', []))
+                actor_id = info['carla_actor_id'][0] if info.get('carla_actor_id') else idx
+                for frame in range(n_frames):
+                    writer.writerow({
+                        'vehicle_type': 'CAV',
+                        'vehicle_id':   actor_id,
+                        'frame':        frame,
+                        'x':            info['x'][frame],
+                        'y':            info['y'][frame],
+                        'lane_id':      info['lane_id'][frame] if info.get('lane_id') else '',
+                        'road_id':      info['road_id'][frame] if info.get('road_id') else '',
+                        'spd':          info['spd'][frame],
+                        'tgt_spd':      info['tgt_spd'][frame],
+                        'status':       info['status'][frame].name if info.get('status') else '',
+                    })
+
+            # HDV 行（SUMO 车辆）
+            for carla_actor_id, info in (sumo_veh_info or {}).items():
+                n_frames = len(info.get('x', []))
+                for frame in range(n_frames):
+                    writer.writerow({
+                        'vehicle_type': 'HDV',
+                        'vehicle_id':   carla_actor_id,
+                        'frame':        frame,
+                        'x':            info['x'][frame],
+                        'y':            info['y'][frame],
+                        'lane_id':      info['lane_id'][frame] if info.get('lane_id') else '',
+                        'road_id':      info['road_id'][frame] if info.get('road_id') else '',
+                        'spd':          '',
+                        'tgt_spd':      '',
+                        'status':       '',
+                    })
+        print(f'[EvalManager] Trajectory CSV saved → {csv_path}')
+
+    def evaluate(self, veh_info=None, sumo_veh_info=None):
         """
         Evaluate performance of all modules by plotting and writing the
         statistics into the log file.
@@ -62,8 +117,10 @@ class EvaluationManager(object):
         self.platooning_eval(log_file)
         print('Platooning Evaluation Done.')
 
-        # self.sivan_eval(log_file,veh_info)
+        if veh_info is not None:
+            self.save_trajectory_csv(veh_info, sumo_veh_info)
 
+        # self.sivan_eval(log_file,veh_info)
         # self.pid_eval(log_file,veh_info)
 
     def kinematics_eval(self, log_file):
@@ -180,37 +237,25 @@ class EvaluationManager(object):
         # axes[0].tick_params(labelsize = tick_size)
 
         for idx, veh in enumerate(veh_info):
-            for i in  range(len(veh["spd"])):
-                if i == 0:
-                    veh["spdy"] = [0 for i in range(len(veh["spd"]))]
-                if i != 0:
-                    veh["spdy"][i] = (veh["y"][i]-veh["y"][i-1])/0.1
-                    # veh["spd"][i] = (math.sqrt(veh["x"][i]-veh["x"][i-1])**2+(veh["y"][i]-veh["y"][i-1])**2)/0.1
-            veh["spdy"][0] = veh["spdy"][1]
-            axes[0].plot(t,veh["spd"],label=legend_list[idx])
+            axes[0].plot(t,veh["spd_x"],label=legend_list[idx])
         axes[0].plot(t,[0 for i in range(len(veh_info[0]["x"]))],label="Obstacle Vehicle")
-        # axes[0].set_title("Speed")
         axes[0].legend(fontsize = legend_frontsize,loc="upper right")
         axes[0].set_xlabel("Time (s)",size=label_frontsize)
-        axes[0].set_ylabel("Speed (m/s)",size=label_frontsize)
+        axes[0].set_ylabel("Longitudinal Speed (m/s)",size=label_frontsize)
         axes[0].tick_params(labelsize = tick_size)
 
         for idx, veh in enumerate(veh_info):
-            acc = [ (veh["spd"][i+1]-veh["spd"][i])/0.1 for i in range(len(veh["spd"])) if i not in [0,len(veh["spd"])-1]]
-            acc = [acc[0]] + acc + [acc[-1]]
-            acc = [0.6*i for i in acc]
-            axes[1].plot(t,acc,label=legend_list[idx])
-        # axes[0].set_title("Speed")
+            acc_x = [ (veh["spd_x"][i+1]-veh["spd_x"][i])/0.1 for i in range(len(veh["spd_x"])) if i not in [0,len(veh["spd_x"])-1]]
+            acc_x = [acc_x[0]] + acc_x + [acc_x[-1]]
+            axes[1].plot(t,acc_x,label=legend_list[idx])
         axes[1].set_xlabel("Time (s)",size=label_frontsize)
-        axes[1].set_ylabel("Longnitudinal Acc (m/$s^2$)",size=label_frontsize)
+        axes[1].set_ylabel("Longitudinal Acc (m/$s^2$)",size=label_frontsize)
         axes[1].tick_params(labelsize = tick_size)
 
         for idx, veh in enumerate(veh_info):
-            acc = [ (veh["spdy"][i+1]-veh["spdy"][i])/0.1 for i in range(len(veh["spdy"])) if i not in [0,len(veh["spdy"])-1]]
-            acc = [acc[0]] + acc + [acc[-1]]
-            acc = [0.6*i for i in acc]
-            axes[2].plot(t,acc,label=legend_list[idx])
-        # axes[0].set_title("Speed")
+            acc_y = [ (veh["spd_y"][i+1]-veh["spd_y"][i])/0.1 for i in range(len(veh["spd_y"])) if i not in [0,len(veh["spd_y"])-1]]
+            acc_y = [acc_y[0]] + acc_y + [acc_y[-1]]
+            axes[2].plot(t,acc_y,label=legend_list[idx])
         axes[2].set_xlabel("Time (s)",size=label_frontsize)
         axes[2].set_ylabel("Lateral Acc (m/$s^2$)",size=label_frontsize)
         axes[2].tick_params(labelsize = tick_size)

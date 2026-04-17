@@ -185,6 +185,7 @@ carla_traffic_manager:
 platoon_base:
   max_capacity: 10
   inter_gap: 0.6 # desired time gap
+  phc_standstill_gap: 3.0 # desired PHC bumper gap at standstill, m
   open_gap: 1.2 # open gap
   warm_up_speed: 55 # required speed before cooperative merging
   change_leader_speed: true # whether to assign leader multiple speed to follow
@@ -384,6 +385,8 @@ the [CARLA Sync documentation](https://carla.readthedocs.io/en/latest/adv_synchr
 `platoon_base` define the default platooning parameters.
 * `max_capacity` : int type, the maximum number of members that the platoon can include.
 * `inter_gap` : float type, desired time gap.
+* `phc_standstill_gap` : float type, desired PHC bumper gap at standstill, in meters. If it is not
+defined, PHC uses `emergency_safey_gap` for backward compatibility.
 * `open_gap` : float type, time gap during cut-in-join.
 * `warm_up_speed` : float type, the speed that the merging vehicle needs to reach before do any
 kind of joining.

@@ -136,6 +136,9 @@ class VehicleManager(object):
 
         # Control module
         self.controller = ControlManager(control_config)
+        if hasattr(self.agent, 'debug_helper') and \
+                hasattr(self.agent.debug_helper, 'set_dt'):
+            self.agent.debug_helper.set_dt(control_config['args']['dt'])
 
         if data_dumping:
             self.data_dumper = DataDumper(self.perception_manager,
@@ -273,6 +276,28 @@ class VehicleManager(object):
         # print("location",self.localizer.get_ego_pos().location.x)
         self.target_speed = target_speed
         # dump data
+        if self.data_dumper:
+            self.data_dumper.run_step(self.perception_manager,
+                                      self.localizer,
+                                      self.agent)
+
+        return control
+
+    def run_step_centralized_avoidance(self, command):
+        """
+        Execute a centralized collision-avoidance command.
+        """
+        self.map_manager.run_step()
+        target_speed, target_pos = self.agent.run_step_centralized_deceleration(
+            command['decel'], command.get('target_speed', 0.0))
+        if target_speed == -1000:
+            return -1000
+        self.left_block, self.right_block = self.agent.data_collect_check_block()
+        self.collision_flag = self.check_collision(
+            self.localizer.get_ego_pos().location)
+        control = self.controller.run_step(target_speed, target_pos)
+        self.target_speed = target_speed
+
         if self.data_dumper:
             self.data_dumper.run_step(self.perception_manager,
                                       self.localizer,

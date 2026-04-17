@@ -59,11 +59,22 @@ def run_scenario(opt, scenario_params):
         spt_idx = int(np.median([i for i in range(pt_num)]))
         spectator_vehicle = platoon_list[0].vehicle_manager_list[spt_idx].vehicle
 
-        all_vm = copy.copy(platoon_list[0].vehicle_manager_list)
+        # all_vm 收集所有需要记录的车辆（编队成员 + 初始单车）
+        # 注意：运行时分裂出去的车会出现在 single_cav_list，
+        # 但它们本身就是 platoon_list[0].vehicle_manager_list 的成员，
+        # 所以这里只需要合并 platoon 初始成员 + 初始 single_cav_list 即可。
+        all_vm = copy.copy(platoon_list[0].vehicle_manager_list) + copy.copy(single_cav_list)
         all_info = [defaultdict(list) for _ in range(len(all_vm))]
+
+        # SUMO 车辆数据存储：key = carla_actor_id（整数），value = defaultdict(list)
+        # 与 CAV 使用相同坐标系（CARLA world frame），car_actor_id 与 CARLA 中完全一致。
+        sumo_info = {}  # {carla_actor_id: defaultdict(list)}
+
+        # CARLA map，用于 get_waypoint 查询车道信息（CAV 和 SUMO 共用同一张地图）
+        carla_map = scenario_manager.world.get_map()
         count = 0
         dt = scenario_params["world"]["fixed_delta_seconds"]
-        max_dec = scenario_params["platoon_base"]["max_dece"]
+        sim_duration = scenario_params.get("sim_duration", 30)  # 默认30s后自动停止
 
         # Camera mode: 'top' = overhead view, 'follow' = 3rd person behind last vehicle
         camera_mode = scenario_params.get("camera_mode", "top")
@@ -83,10 +94,16 @@ def run_scenario(opt, scenario_params):
         if scenario_params.get("lidar_hud", False):
             lidar_hud = LidarHUD(
                 scenario_manager.world,
-                platoon_list[0].vehicle_manager_list
+                platoon_list[0].vehicle_manager_list,
+                left_side_only=scenario_params.get("lidar_hud_left_side_only", False),
+                show_topdown=scenario_params.get("topdown_scene", False),
+                topdown_range=scenario_params.get("topdown_range", 120.0),
             )
 
         while True:
+            if sim_duration > 0 and count >= sim_duration:
+                print(f"[Scenario] Reached sim_duration={sim_duration}s, stopping.")
+                break
             pt_num = len(platoon_list[0].vehicle_manager_list)
             if pt_num > 0:
                 spt_idx = int(np.median([i for i in range(pt_num)]))
@@ -148,21 +165,57 @@ def run_scenario(opt, scenario_params):
                 }
                 lidar_hud.render(active_set)
 
-            if 30 > count >= 22:
+            # 实时打印所有CAV的FSM状态（每帧一次）
+            status_parts = []
+            for idx, vm in enumerate(platoon_list[0].vehicle_manager_list):
+                s = vm.v2x_manager.platooning_plugin.status
+                status_parts.append(f"  CAV{idx}(platoon): {s.name}")
+            for idx, vm in enumerate(single_cav_list):
+                s = vm.v2x_manager.platooning_plugin.status
+                status_parts.append(f"  CAV{idx}(single): {s.name}")
+            print(f"[FSM t={count:.2f}s]\n" + "\n".join(status_parts))
+
+            if 32 > count >= 18:
+                # --- CAV 车辆数据（编队成员 + 单车）---
                 for idx, vm in enumerate(all_vm):
-                    all_info[idx]["x"].append(vm.agent._ego_pos.location.x)
-                    all_info[idx]["y"].append(vm.agent._ego_pos.location.y)
+                    loc = vm.agent._ego_pos.location
+                    wpt = carla_map.get_waypoint(loc)
+                    all_info[idx]["carla_actor_id"].append(vm.vehicle.id)
+                    all_info[idx]["x"].append(loc.x)
+                    all_info[idx]["y"].append(loc.y)
+                    all_info[idx]["lane_id"].append(wpt.lane_id)
+                    all_info[idx]["road_id"].append(wpt.road_id)
+                    vel = vm.vehicle.get_velocity()
                     all_info[idx]["spd"].append(vm.agent._ego_speed / 3.6)
+                    all_info[idx]["spd_x"].append(vel.x)
+                    all_info[idx]["spd_y"].append(vel.y)
                     all_info[idx]["tgt_spd"].append(vm.target_speed / 3.6)
                     all_info[idx]["status"].append(
                         vm.v2x_manager.platooning_plugin.status)
+
+                # --- SUMO 车辆数据（通过 sumo2carla_ids 拿到 CARLA actor）---
+                # sumo2carla_ids: {sumo_id(str): carla_actor_id(int)}
+                # carla_actor_id 与 CARLA world 中完全一致，坐标系统一。
+                for sumo_id, carla_actor_id in scenario_manager.sumo2carla_ids.items():
+                    actor = scenario_manager.world.get_actor(carla_actor_id)
+                    if actor is None:
+                        continue
+                    if carla_actor_id not in sumo_info:
+                        sumo_info[carla_actor_id] = defaultdict(list)
+                    loc = actor.get_location()
+                    wpt = carla_map.get_waypoint(loc)
+                    sumo_info[carla_actor_id]["sumo_id"].append(sumo_id)
+                    sumo_info[carla_actor_id]["x"].append(loc.x)
+                    sumo_info[carla_actor_id]["y"].append(loc.y)
+                    sumo_info[carla_actor_id]["lane_id"].append(wpt.lane_id)
+                    sumo_info[carla_actor_id]["road_id"].append(wpt.road_id)
 
             count += 1 * dt
 
     finally:
         if lidar_hud is not None:
             lidar_hud.destroy()
-        eval_manager.evaluate(veh_info=all_info)
+        eval_manager.evaluate(veh_info=all_info, sumo_veh_info=sumo_info)
         scenario_manager.close()
 
         for platoon in platoon_list:

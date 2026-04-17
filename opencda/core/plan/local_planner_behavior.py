@@ -125,6 +125,7 @@ class LocalPlanner(object):
         # debug option
         self.debug = config_yaml['debug']
         self.debug_trajectory = config_yaml['debug_trajectory']
+        self.max_dece = config_yaml.get('max_dece', 4.8)  # max deceleration in m/s²
 
     def set_global_plan(self, current_plan, clean=False):
         """
@@ -416,9 +417,9 @@ class LocalPlanner(object):
         target_speed = min(target_speed, np.sqrt(5.0 / (mean_k + 10e-6)) * 3.6)
 
         max_acc = 3.5
-        # todo: hard-coded, need to be tuned
         acceleration = max(
-            min(max_acc, (target_speed / 3.6 - current_speed) / dt), -6.5)
+            min(max_acc, (target_speed / 3.6 - current_speed) / dt),
+            -self.max_dece)
 
         for i in range(1, int(sample_num) + 1):
             sample_resolution += current_speed * dt + \

@@ -2,11 +2,17 @@ description: |-
   Scenario: platoon split when encountering emergency in CARLA Town06 with co-simulation.
   Inherits vehicle/platoon parameters from platoon_split_3lane_long_cosim.
 
+# Simulation will stop automatically after this many simulated seconds (0 = run forever)
+sim_duration: 30
+
 # Camera mode: 'top' = overhead view (default), 'follow' = 3rd person behind last vehicle
 camera_mode: follow
 
 # Lidar HUD overlay: set to true to show 6-panel lidar top-down view on top of CARLA
 lidar_hud: true
+lidar_hud_left_side_only: true   # set true to stack all 6 panels on the left 1/3
+topdown_scene: true              # set true to show top-down 2D map on the right 1/3
+topdown_range: 60.0              # metres visible each side of platoon centroid (smaller = bigger vehicles)
 
 # First define the basic parameters of the vehicles
 vehicle_base:
@@ -35,7 +41,7 @@ vehicle_base:
 sumo:
   port: ~
   host: ~
-  gui: true
+  gui: false
   client_order: 1
   step_length: ${world.fixed_delta_seconds}
 

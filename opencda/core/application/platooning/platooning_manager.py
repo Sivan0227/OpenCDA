@@ -68,6 +68,21 @@ class PlatooningManager(object):
         self.recover_dece_speed_counter = 0
 
         self.lane_choice = "right"
+        centralized_config = config_yaml.get(
+            'centralized_collision_avoidance', {})
+        self.centralized_avoidance_enabled = centralized_config.get(
+            'enabled', False)
+        self.centralized_avoidance_margin = centralized_config.get(
+            'safety_margin', 0.2)
+        self.centralized_avoidance_max_dece = centralized_config.get(
+            'max_dece', config_yaml.get('cacc_emergency_dece',
+                                        config_yaml.get('accept_dece', 2.0)))
+        self.centralized_avoidance_min_speed = centralized_config.get(
+            'min_target_speed', 0.0)
+        self.centralized_avoidance_release_speed = centralized_config.get(
+            'release_speed', 1.0)
+        self.centralized_avoidance_active = False
+        self.centralized_avoidance_plan = {}
 
         cav_world.update_platooning(self)
         self.cav_world = weakref.ref(cav_world)()
@@ -248,6 +263,117 @@ class PlatooningManager(object):
                 self.front_collision = self.vehicle_manager_list[i].emergency_collision_status
         # update the center location of the platoon
         self.cal_center_loc()
+        self._update_centralized_avoidance_plan()
+
+    def _update_centralized_avoidance_plan(self):
+        """
+        Create or release the centralized one-shot braking plan.
+        """
+        if not self.centralized_avoidance_enabled:
+            return
+
+        if self.centralized_avoidance_active:
+            if self._centralized_plan_finished():
+                self.centralized_avoidance_active = False
+                self.centralized_avoidance_plan = {}
+            return
+
+        hazard = self._find_first_hazard()
+        if not hazard:
+            return
+
+        decel = self._compute_centralized_deceleration(hazard)
+        decel = min(decel + self.centralized_avoidance_margin,
+                    self.centralized_avoidance_max_dece)
+        decel = max(0.0, decel)
+
+        self.centralized_avoidance_plan = {}
+        for vm in self.vehicle_manager_list:
+            self.centralized_avoidance_plan[vm.vid] = {
+                'decel': decel,
+                'target_speed': self.centralized_avoidance_min_speed
+            }
+        self.centralized_avoidance_active = True
+
+    def _find_first_hazard(self):
+        """
+        Return the first detected collision hazard in the platoon.
+        """
+        for vm in self.vehicle_manager_list:
+            status = vm.emergency_collision_status
+            if not status or not status.get('front_collision', False):
+                continue
+            nearest_veh_info = status.get('nearest_veh_info', {})
+            if nearest_veh_info.get('pos', None) is None:
+                continue
+            return nearest_veh_info
+        return None
+
+    def _compute_centralized_deceleration(self, hazard):
+        """
+        Compute one fixed deceleration for the whole platoon.
+        """
+        required_decel = 0.0
+        for i, vm in enumerate(self.vehicle_manager_list):
+            if i == 0:
+                front_loc = hazard.get('pos', None)
+                front_spd = hazard.get('spd', 0.0)
+                front_box = hazard.get('bounding_box', None)
+            else:
+                front_vm = self.vehicle_manager_list[i - 1]
+                front_loc = front_vm.agent._ego_pos.location \
+                    if front_vm.agent._ego_pos else None
+                front_spd = front_vm.agent._ego_speed / 3.6
+                front_box = front_vm.vehicle.bounding_box
+
+            decel = self._required_deceleration(vm, front_loc, front_spd,
+                                                front_box)
+            required_decel = max(required_decel, decel)
+
+        return required_decel
+
+    def _required_deceleration(self, vm, front_loc, front_spd, front_box):
+        """
+        Required deceleration to avoid the selected front object.
+        """
+        if not front_loc or not vm.agent._ego_pos:
+            return 0.0
+
+        ego_speed = vm.agent._ego_speed / 3.6
+        front_spd = front_spd if front_spd is not None else 0.0
+        v_diff = max(0.0, ego_speed - front_spd)
+        if v_diff <= 0.0:
+            return 0.0
+
+        gap = self._bumper_gap(vm, front_loc, front_box)
+        safety_gap = getattr(vm.agent, 'emergency_safey_gap', 0.0)
+        available_distance = gap - safety_gap
+        if available_distance <= 0.0:
+            return self.centralized_avoidance_max_dece
+
+        return v_diff ** 2 / (2.0 * available_distance)
+
+    @staticmethod
+    def _bumper_gap(vm, front_loc, front_box):
+        gap = vm.agent._ego_pos.location.distance(front_loc)
+        gap -= PlatooningManager._box_extent(front_box)
+        gap -= PlatooningManager._box_extent(vm.vehicle.bounding_box)
+        return max(gap, 0.0)
+
+    @staticmethod
+    def _box_extent(box):
+        if box is None:
+            return 0.0
+        return max(box.extent.y, box.extent.x)
+
+    def _centralized_plan_finished(self):
+        """
+        Release the one-shot plan after the platoon has nearly stopped.
+        """
+        for vm in self.vehicle_manager_list:
+            if vm.agent._ego_speed > self.centralized_avoidance_release_speed:
+                return False
+        return True
 
     def run_step(self):
         """
@@ -260,8 +386,13 @@ class PlatooningManager(object):
         """
         control_list = []
         for i in range(len(self.vehicle_manager_list)):
-            control = self.vehicle_manager_list[i].run_step(
-                self.leader_target_speed,self.front_collision)
+            vm = self.vehicle_manager_list[i]
+            if self.centralized_avoidance_active:
+                control = vm.run_step_centralized_avoidance(
+                    self.centralized_avoidance_plan[vm.vid])
+            else:
+                control = vm.run_step(
+                    self.leader_target_speed,self.front_collision)
             control_list.append(control)
         if control_list[0] == -1000:
             return control_list

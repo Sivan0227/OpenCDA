@@ -27,6 +27,29 @@ from opencda.scenario_testing.utils.customized_map_api import \
     load_customized_world, bcolors
 
 
+def sync_deceleration_limit(cav_config):
+    """
+    Use platoon.accept_dece as the shared deceleration limit.
+    """
+    if 'platoon' not in cav_config or \
+            'accept_dece' not in cav_config['platoon']:
+        return cav_config
+
+    accept_dece = cav_config['platoon']['accept_dece']
+    cav_config['platoon']['cftb_dece'] = accept_dece
+    cav_config['platoon']['max_dece'] = accept_dece
+
+    if 'behavior' in cav_config and \
+            'local_planner' in cav_config['behavior']:
+        cav_config['behavior']['local_planner']['max_dece'] = accept_dece
+
+    if 'controller' in cav_config and \
+            'args' in cav_config['controller']:
+        cav_config['controller']['args']['max_dece'] = accept_dece
+
+    return cav_config
+
+
 def car_blueprint_filter(blueprint_library, carla_version='0.9.11'):
     """
     Exclude the uncommon vehicles from the default CARLA blueprint library
@@ -307,6 +330,7 @@ class ScenarioManager:
             cav_config = OmegaConf.merge(self.scenario_params['vehicle_base'],
                                          platoon_base,
                                          cav_config)
+            cav_config = sync_deceleration_limit(cav_config)
             # if the spawn position is a single scalar, we need to use map
             # helper to transfer to spawn transform
             if 'spawn_special' not in cav_config:
@@ -392,6 +416,7 @@ class ScenarioManager:
                                       platton_base,
                                       cav
                                       )
+                cav = sync_deceleration_limit(cav)
                 if 'spawn_special' not in cav:
                     spawn_transform = carla.Transform(
                         carla.Location(

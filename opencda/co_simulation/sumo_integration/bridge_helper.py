@@ -128,7 +128,7 @@ class BridgeHelper(object):
         else:
             blueprint = BridgeHelper._get_recommended_carla_blueprint(sumo_actor)
             if blueprint is not None:
-                logging.warning(
+                logging.debug(
                     'sumo vtype %s not found in carla. The following blueprint will be used: %s',
                     type_id, blueprint.id)
             else:

@@ -50,6 +50,7 @@ class Controller:
         # longitudinal related
         self.max_brake = args['max_brake']
         self.max_throttle = args['max_throttle']
+        self.max_dece = args.get('max_dece', 4.8)  # max deceleration in m/s^2
 
         self._lon_k_p = args['lon']['k_p']
         self._lon_k_d = args['lon']['k_d']
@@ -72,6 +73,11 @@ class Controller:
         # current speed and localization retrieved from sensing layer
         self.current_transform = None
         self.current_speed = 0.
+        self.previous_speed = None
+        self.current_acc = 0.
+        self.previous_brake = 0.
+        self.brake_apply_rate = args.get('brake_apply_rate', 0.12)
+        self.brake_release_rate = args.get('brake_release_rate', 0.20)
         # past steering
         self.past_steering = 0.
 
@@ -99,6 +105,13 @@ class Controller:
         -------
 
         """
+
+        if self.previous_speed is None:
+            self.current_acc = 0.
+        else:
+            self.current_acc = (
+                ego_spd / 3.6 - self.previous_speed / 3.6) / self.dt
+        self.previous_speed = ego_spd
 
         self.current_transform = ego_pos
         self.current_speed = ego_spd
@@ -183,6 +196,41 @@ class Controller:
         return np.clip((self._lat_k_p * _dot) + (self._lat_k_d *
                        _de) + (self._lat_k_i * _ie), -1.0, 1.0)
 
+    def _limited_brake(self, requested_brake):
+        """
+        Limit braking based on the measured deceleration from the last tick.
+        """
+        requested_brake = min(max(requested_brake, 0.0), self.max_brake)
+        target_brake = requested_brake
+
+        if self.current_acc < 0.0:
+            deceleration = -self.current_acc
+            if deceleration > self.max_dece:
+                target_brake = requested_brake * self.max_dece / deceleration
+
+        target_brake = min(max(target_brake, 0.0), self.max_brake)
+        brake_delta = target_brake - self.previous_brake
+        if brake_delta > self.brake_apply_rate:
+            brake_delta = self.brake_apply_rate
+        elif brake_delta < -self.brake_release_rate:
+            brake_delta = -self.brake_release_rate
+
+        self.previous_brake = min(
+            max(self.previous_brake + brake_delta, 0.0), self.max_brake)
+        return self.previous_brake
+
+    def _apply_longitudinal_control(self, control, acceleration):
+        """
+        Convert PID acceleration command to throttle/brake with decel limiting.
+        """
+        if acceleration >= 0.0:
+            control.throttle = min(acceleration, self.max_throttle)
+            control.brake = 0.0
+            self.previous_brake = 0.0
+        else:
+            control.throttle = 0.0
+            control.brake = self._limited_brake(abs(acceleration))
+
     def run_step(self, target_speed, waypoint):
         """
         Execute one step of control invoking both lateral and longitudinal
@@ -206,24 +254,22 @@ class Controller:
         control = carla.VehicleControl()
 
 
-        if target_speed == 0 or waypoint is None:
+        # Clamp target_speed so deceleration never exceeds max_dece
+        min_allowed_speed = max(
+            0, self.current_speed - self.max_dece * self.dt * 3.6)
+        target_speed = max(target_speed, min_allowed_speed)
+
+        if target_speed == 0:
             control.steer = 0.0
             control.throttle = 0.0
-            control.brake = 1.0
+            control.brake = self._limited_brake(self.max_brake)
             control.hand_brake = False
             return control
 
         acceleration = self.lon_run_step(target_speed)
-        current_steering = self.lat_run_step(waypoint)
-
-        if acceleration >= 0.0:
-            control.throttle = min(acceleration, self.max_throttle)
-            control.brake = 0.0
-        else:
-            control.throttle = 0.0
-            control.brake = min(abs(acceleration), self.max_brake)
-            # if target_speed < 6:
-            #     control.brake = 0
+        current_steering = 0.0 if waypoint is None else \
+            self.lat_run_step(waypoint)
+        self._apply_longitudinal_control(control, acceleration)
         # print("break----->",)
         # print(self.current_speed,"acc =",acceleration,"break=",control.brake)
         # Steering regulation: changes cannot happen abruptly, can't steer too

@@ -26,6 +26,8 @@ rsu_base:
   sensing:
     perception:
       activate: false # when not activated, objects positions will be retrieved from server directly
+      server_detection_range: 150 # server-side detection range when perception is deactivated, in meters
+      server_detection_range_data_dump: 120 # server-side prefilter range for data dumping, in meters
       camera:
         visualize: 4 # how many camera images need to be visualized. 0 means no visualization for camera
         num: 4 # how many cameras are mounted on the vehicle. Maximum 3(frontal, left and right cameras)
@@ -60,6 +62,8 @@ vehicle_base:
   sensing: # include perception and localization
     perception:
       activate: false # when not activated, objects positions will be retrieved from server directly
+      server_detection_range: 150 # server-side detection range when perception is deactivated, in meters
+      server_detection_range_data_dump: 120 # server-side prefilter range for data dumping, in meters
       camera:
         visualize: 1 # how many camera images need to be visualized. 0 means no visualization for camera
         num: 1 # how many cameras are mounted on the vehicle.
@@ -119,7 +123,7 @@ vehicle_base:
     max_speed: 111 # maximum speed, km/h
     tailgate_speed: 121 # when a vehicles needs to be close to another vehicle asap
     speed_lim_dist: 3 # max_speed - speed_lim_dist = target speed
-    speed_decrease: 15 # used in car following mode to decrease speed for distance keeping
+    speed_decrease: 3 # used in car following mode to decrease speed for distance keeping
     safety_time: 4 # ttc safety thresholding for decreasing speed
     emgc_lc_time: 2 # s
     emergency_param: 0.4 # used to identify whether a emergency stop needed
@@ -150,7 +154,7 @@ vehicle_base:
         k_i: 0.032 # 0.032
       dynamic: false # whether use dynamic pid setting
       dt: ${world.fixed_delta_seconds} # this should be equal to your simulation time-step
-      max_brake: 1  # 1
+      max_brake: 1  # maximum brake command (0-1)
       max_throttle: 1 # 1
       max_steering: 0.3 # 0.3
   v2x:  # communication related
@@ -177,15 +181,28 @@ carla_traffic_manager:
 
 # define the platoon basic characteristics
 platoon_base:
-  dec_algo: idm # hard_code idm
+  dec_algo: phc # idm, hard_code, phc, cacc, non-ah-idm, non-phc
+  centralized_collision_avoidance:
+    enabled: false # if true, use one-shot centralized braking baseline
+    max_dece: 4.8 # upper bound of centralized braking deceleration, m/s^2
+    safety_margin: 0.2 # added to the one-shot required deceleration, m/s^2
+    min_target_speed: 0.0 # target speed while executing the baseline, km/h
+    release_speed: 1.0 # release the one-shot plan when all CAVs are below this speed, km/h
   max_capacity: 10
   inter_gap: 0.6 # desired time gap
   emergency_safey_gap: 3 # 最小刹车预留距离m
-  cftb_dece : 2.4 # comfortable deceleration
-  max_dece: 4.8
-  accept_dece: 2
+  accept_dece: 4.8
+  cacc_emergency_dece: 4.8 # emergency braking deceleration for CACC baseline
+  phc_compression_time: 2.0 # finite horizon Tc for PHC spacing compression
+  phc_standstill_gap: 3.0 # desired PHC bumper gap at standstill, m
+  phc_emergency_headway: 0.6 # emergency time headway he used by PHC
+  phc_gap_gain: 0.35 # ks in PHC follower feedback
+  phc_speed_gain: 0.8 # kv in PHC follower feedback
+  phc_leader_gap_gain: 1.0 # kg in PHC leader braking
+  phc_leader_speed_gain: 0.2 # k_delta_v in PHC leader braking
+  phc_accel_upper: 0.5 # mild positive acceleration allowed during compression
   lat_thresh: 1
-  ttc_threshold: 2.5
+  ttc_threshold: 3
   open_gap: 1.2 # open gap
   emgc_lc_time: 2 # s
   warm_up_speed: 55 #55 required speed before cooperative merging
