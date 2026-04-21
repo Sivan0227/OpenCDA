@@ -217,10 +217,19 @@ class ScenarioManager:
             try:
                 self.world = self.client.load_world(town)
             except RuntimeError:
-                print(
-                    f"{bcolors.FAIL} %s is not found in your CARLA repo! "
-                    f"Please download all town maps to your CARLA "
-                    f"repo!{bcolors.ENDC}" % town)
+                current_world = self.client.get_world()
+                current_map_name = current_world.get_map().name
+                if current_map_name.split('/')[-1] == town:
+                    print(
+                        f"{bcolors.WARNING} load_world({town}) failed; "
+                        f"falling back to the already loaded world "
+                        f"{current_map_name}.{bcolors.ENDC}")
+                    self.world = current_world
+                else:
+                    print(
+                        f"{bcolors.FAIL} %s is not found in your CARLA repo! "
+                        f"Please download all town maps to your CARLA "
+                        f"repo!{bcolors.ENDC}" % town)
         else:
             self.world = self.client.get_world()
 

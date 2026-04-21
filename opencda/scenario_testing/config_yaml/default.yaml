@@ -191,7 +191,7 @@ platoon_base:
   max_capacity: 10
   inter_gap: 0.6 # desired time gap
   emergency_safey_gap: 3 # 最小刹车预留距离m
-  accept_dece: 4.8
+  accept_dece: 2
   cacc_emergency_dece: 4.8 # emergency braking deceleration for CACC baseline
   phc_compression_time: 2.0 # finite horizon Tc for PHC spacing compression
   phc_standstill_gap: 3.0 # desired PHC bumper gap at standstill, m

@@ -20,6 +20,13 @@ from opencda.scenario_testing.utils.lidar_hud import LidarHUD
 
 
 def run_scenario(opt, scenario_params):
+    lidar_hud = None
+    eval_manager = None
+    scenario_manager = None
+    platoon_list = []
+    single_cav_list = []
+    all_info = None
+    sumo_info = None
     try:
         scenario_params = add_current_time(scenario_params)
         cav_world = CavWorld(opt.apply_ml)
@@ -180,7 +187,21 @@ def run_scenario(opt, scenario_params):
                 for idx, vm in enumerate(all_vm):
                     loc = vm.agent._ego_pos.location
                     wpt = carla_map.get_waypoint(loc)
+                    in_platoon = vm.v2x_manager.in_platoon()
+                    platoon_manager, platoon_index = \
+                        vm.v2x_manager.get_platoon_manager() \
+                        if in_platoon else (None, None)
+                    front_vm, _ = vm.v2x_manager.get_platoon_front_rear()
                     all_info[idx]["carla_actor_id"].append(vm.vehicle.id)
+                    all_info[idx]["platoon_id"].append(
+                        platoon_manager.pmid if platoon_manager else '')
+                    all_info[idx]["platoon_index"].append(
+                        platoon_index if platoon_index is not None else '')
+                    all_info[idx]["front_actor_id"].append(
+                        front_vm.vehicle.id if front_vm else '')
+                    all_info[idx]["front_status"].append(
+                        front_vm.v2x_manager.get_platoon_status().name
+                        if front_vm else '')
                     all_info[idx]["x"].append(loc.x)
                     all_info[idx]["y"].append(loc.y)
                     all_info[idx]["lane_id"].append(wpt.lane_id)
@@ -192,6 +213,31 @@ def run_scenario(opt, scenario_params):
                     all_info[idx]["tgt_spd"].append(vm.target_speed / 3.6)
                     all_info[idx]["status"].append(
                         vm.v2x_manager.platooning_plugin.status)
+                    all_info[idx]["lane_choice"].append(vm.lane_choice)
+                    all_info[idx]["used_lane_id"].append(vm.used_lane_id)
+                    all_info[idx]["left_block"].append(vm.left_block)
+                    all_info[idx]["right_block"].append(vm.right_block)
+                    all_info[idx]["informed"].append(vm.informed)
+                    all_info[idx]["debug_reason"].append(vm.debug_reason)
+                    all_info[idx]["debug_dece_needed"].append(
+                        vm.debug_dece_needed)
+                    all_info[idx]["debug_status_before"].append(
+                        vm.debug_status_before)
+                    all_info[idx]["debug_status_after"].append(
+                        vm.debug_status_after)
+                    all_info[idx]["debug_front_actor_id"].append(
+                        vm.debug_front_actor_id)
+                    all_info[idx]["debug_front_status"].append(
+                        vm.debug_front_status)
+                    all_info[idx]["debug_selected_lane_id"].append(
+                        vm.debug_selected_lane_id)
+                    all_info[idx]["debug_finish_ref_lane"].append(
+                        vm.debug_finish_ref_lane)
+                    all_info[idx]["debug_ego_lane_id"].append(
+                        vm.debug_ego_lane_id)
+                    all_info[idx]["debug_ego_yaw"].append(vm.debug_ego_yaw)
+                    all_info[idx]["debug_waiting_order_hold"].append(
+                        vm.debug_waiting_order_hold)
 
                 # --- SUMO 车辆数据（通过 sumo2carla_ids 拿到 CARLA actor）---
                 # sumo2carla_ids: {sumo_id(str): carla_actor_id(int)}
@@ -215,8 +261,10 @@ def run_scenario(opt, scenario_params):
     finally:
         if lidar_hud is not None:
             lidar_hud.destroy()
-        eval_manager.evaluate(veh_info=all_info, sumo_veh_info=sumo_info)
-        scenario_manager.close()
+        if eval_manager is not None:
+            eval_manager.evaluate(veh_info=all_info, sumo_veh_info=sumo_info)
+        if scenario_manager is not None:
+            scenario_manager.close()
 
         for platoon in platoon_list:
             platoon.destroy()

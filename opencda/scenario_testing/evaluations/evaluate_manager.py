@@ -60,7 +60,17 @@ class EvaluationManager(object):
         csv_path = os.path.join(self.eval_save_path, 'trajectory.csv')
         fieldnames = ['vehicle_type', 'vehicle_id', 'frame',
                       'x', 'y', 'lane_id', 'road_id',
-                      'spd', 'tgt_spd', 'status']
+                      'spd', 'tgt_spd', 'status',
+                      'platoon_id', 'platoon_index',
+                      'front_actor_id', 'front_status',
+                      'lane_choice', 'used_lane_id',
+                      'left_block', 'right_block', 'informed',
+                      'debug_reason', 'debug_dece_needed',
+                      'debug_status_before', 'debug_status_after',
+                      'debug_front_actor_id', 'debug_front_status',
+                      'debug_selected_lane_id', 'debug_finish_ref_lane',
+                      'debug_ego_lane_id', 'debug_ego_yaw',
+                      'debug_waiting_order_hold']
         with open(csv_path, 'w', newline='') as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
@@ -81,6 +91,26 @@ class EvaluationManager(object):
                         'spd':          info['spd'][frame],
                         'tgt_spd':      info['tgt_spd'][frame],
                         'status':       info['status'][frame].name if info.get('status') else '',
+                        'platoon_id':   info['platoon_id'][frame] if info.get('platoon_id') else '',
+                        'platoon_index': info['platoon_index'][frame] if info.get('platoon_index') else '',
+                        'front_actor_id': info['front_actor_id'][frame] if info.get('front_actor_id') else '',
+                        'front_status': info['front_status'][frame] if info.get('front_status') else '',
+                        'lane_choice':  info['lane_choice'][frame] if info.get('lane_choice') else '',
+                        'used_lane_id': info['used_lane_id'][frame] if info.get('used_lane_id') else '',
+                        'left_block':   info['left_block'][frame] if info.get('left_block') else '',
+                        'right_block':  info['right_block'][frame] if info.get('right_block') else '',
+                        'informed':     info['informed'][frame] if info.get('informed') else '',
+                        'debug_reason': info['debug_reason'][frame] if info.get('debug_reason') else '',
+                        'debug_dece_needed': info['debug_dece_needed'][frame] if info.get('debug_dece_needed') else '',
+                        'debug_status_before': info['debug_status_before'][frame] if info.get('debug_status_before') else '',
+                        'debug_status_after': info['debug_status_after'][frame] if info.get('debug_status_after') else '',
+                        'debug_front_actor_id': info['debug_front_actor_id'][frame] if info.get('debug_front_actor_id') else '',
+                        'debug_front_status': info['debug_front_status'][frame] if info.get('debug_front_status') else '',
+                        'debug_selected_lane_id': info['debug_selected_lane_id'][frame] if info.get('debug_selected_lane_id') else '',
+                        'debug_finish_ref_lane': info['debug_finish_ref_lane'][frame] if info.get('debug_finish_ref_lane') else '',
+                        'debug_ego_lane_id': info['debug_ego_lane_id'][frame] if info.get('debug_ego_lane_id') else '',
+                        'debug_ego_yaw': info['debug_ego_yaw'][frame] if info.get('debug_ego_yaw') else '',
+                        'debug_waiting_order_hold': info['debug_waiting_order_hold'][frame] if info.get('debug_waiting_order_hold') else '',
                     })
 
             # HDV 行（SUMO 车辆）
@@ -98,6 +128,26 @@ class EvaluationManager(object):
                         'spd':          '',
                         'tgt_spd':      '',
                         'status':       '',
+                        'platoon_id':   '',
+                        'platoon_index': '',
+                        'front_actor_id': '',
+                        'front_status': '',
+                        'lane_choice': '',
+                        'used_lane_id': '',
+                        'left_block': '',
+                        'right_block': '',
+                        'informed': '',
+                        'debug_reason': '',
+                        'debug_dece_needed': '',
+                        'debug_status_before': '',
+                        'debug_status_after': '',
+                        'debug_front_actor_id': '',
+                        'debug_front_status': '',
+                        'debug_selected_lane_id': '',
+                        'debug_finish_ref_lane': '',
+                        'debug_ego_lane_id': '',
+                        'debug_ego_yaw': '',
+                        'debug_waiting_order_hold': '',
                     })
         print(f'[EvalManager] Trajectory CSV saved → {csv_path}')
 

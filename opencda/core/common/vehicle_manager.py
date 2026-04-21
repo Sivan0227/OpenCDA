@@ -103,6 +103,17 @@ class VehicleManager(object):
         self.used_lane_id = None
         self.left_block = False
         self.right_block = False
+        self.debug_reason = ''
+        self.debug_dece_needed = None
+        self.debug_status_before = None
+        self.debug_status_after = None
+        self.debug_front_actor_id = None
+        self.debug_front_status = None
+        self.debug_selected_lane_id = None
+        self.debug_finish_ref_lane = None
+        self.debug_ego_lane_id = None
+        self.debug_ego_yaw = None
+        self.debug_waiting_order_hold = False
 
         # v2x module
         self.v2x_manager = V2XManager(cav_world, v2x_config, self.vid)
