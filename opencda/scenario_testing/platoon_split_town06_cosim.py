@@ -5,6 +5,7 @@ CARLA Town06 with co-simulation.
 """
 
 import os
+import math
 import numpy as np
 import carla
 import copy
@@ -17,6 +18,10 @@ from opencda.scenario_testing.evaluations.evaluate_manager import \
 from opencda.scenario_testing.utils.yaml_utils import add_current_time
 from opencda.core.application.platooning.fsm import FSM
 from opencda.scenario_testing.utils.lidar_hud import LidarHUD
+
+
+def _snap_small_value(value, epsilon):
+    return 0.0 if abs(value) <= epsilon else value
 
 
 def run_scenario(opt, scenario_params):
@@ -82,6 +87,8 @@ def run_scenario(opt, scenario_params):
         count = 0
         dt = scenario_params["world"]["fixed_delta_seconds"]
         sim_duration = scenario_params.get("sim_duration", 30)  # 默认30s后自动停止
+        stop_speed_epsilon_ms = 0.25 / 3.6
+        brake_epsilon = 1e-6
 
         # Camera mode: 'top' = overhead view, 'follow' = 3rd person behind last vehicle
         camera_mode = scenario_params.get("camera_mode", "top")
@@ -182,7 +189,7 @@ def run_scenario(opt, scenario_params):
                 status_parts.append(f"  CAV{idx}(single): {s.name}")
             print(f"[FSM t={count:.2f}s]\n" + "\n".join(status_parts))
 
-            if 32 > count >= 18:
+            if 30 > count >= 19:
                 # --- CAV 车辆数据（编队成员 + 单车）---
                 for idx, vm in enumerate(all_vm):
                     loc = vm.agent._ego_pos.location
@@ -204,13 +211,23 @@ def run_scenario(opt, scenario_params):
                         if front_vm else '')
                     all_info[idx]["x"].append(loc.x)
                     all_info[idx]["y"].append(loc.y)
+                    all_info[idx]["time"].append(round(count, 3))
                     all_info[idx]["lane_id"].append(wpt.lane_id)
                     all_info[idx]["road_id"].append(wpt.road_id)
                     vel = vm.vehicle.get_velocity()
-                    all_info[idx]["spd"].append(vm.agent._ego_speed / 3.6)
+                    actual_speed = math.hypot(vel.x, vel.y)
+                    planner_target_speed = _snap_small_value(
+                        vm.target_speed / 3.6, stop_speed_epsilon_ms)
+                    all_info[idx]["spd"].append(
+                        _snap_small_value(actual_speed, stop_speed_epsilon_ms))
                     all_info[idx]["spd_x"].append(vel.x)
                     all_info[idx]["spd_y"].append(vel.y)
-                    all_info[idx]["tgt_spd"].append(vm.target_speed / 3.6)
+                    all_info[idx]["tgt_spd"].append(planner_target_speed)
+                    current_control = vm.vehicle.get_control()
+                    all_info[idx]["brake"].append(
+                        _snap_small_value(current_control.brake, brake_epsilon))
+                    all_info[idx]["fsm"].append(
+                        vm.v2x_manager.platooning_plugin.status.name)
                     all_info[idx]["status"].append(
                         vm.v2x_manager.platooning_plugin.status)
                     all_info[idx]["lane_choice"].append(vm.lane_choice)
@@ -238,6 +255,48 @@ def run_scenario(opt, scenario_params):
                     all_info[idx]["debug_ego_yaw"].append(vm.debug_ego_yaw)
                     all_info[idx]["debug_waiting_order_hold"].append(
                         vm.debug_waiting_order_hold)
+                    all_info[idx]["debug_selected_front_actor_id"].append(
+                        vm.debug_selected_front_actor_id)
+                    all_info[idx]["debug_selected_front_speed"].append(
+                        vm.debug_selected_front_speed)
+                    all_info[idx]["debug_selected_front_gap"].append(
+                        vm.debug_selected_front_gap)
+                    all_info[idx]["debug_selected_front_lane_id"].append(
+                        vm.debug_selected_front_lane_id)
+                    all_info[idx]["debug_selected_front_is_platoon"].append(
+                        vm.debug_selected_front_is_platoon)
+                    all_info[idx]["debug_selected_front_source"].append(
+                        vm.debug_selected_front_source)
+                    all_info[idx]["debug_selected_front_exclude_platoon"].append(
+                        vm.debug_selected_front_exclude_platoon)
+                    all_info[idx]["debug_hazard_actor_id"].append(
+                        vm.debug_hazard_actor_id)
+                    all_info[idx]["debug_hazard_speed"].append(
+                        vm.debug_hazard_speed)
+                    all_info[idx]["debug_hazard_gap"].append(
+                        vm.debug_hazard_gap)
+                    all_info[idx]["debug_hazard_lane_id"].append(
+                        vm.debug_hazard_lane_id)
+                    all_info[idx]["debug_hazard_is_platoon"].append(
+                        vm.debug_hazard_is_platoon)
+                    all_info[idx]["debug_hazard_source"].append(
+                        vm.debug_hazard_source)
+                    all_info[idx]["debug_emergency_branch"].append(
+                        vm.debug_emergency_branch)
+                    all_info[idx]["debug_emergency_obstacle_x"].append(
+                        vm.debug_emergency_obstacle_x)
+                    all_info[idx]["debug_emergency_obstacle_y"].append(
+                        vm.debug_emergency_obstacle_y)
+                    all_info[idx]["debug_emergency_obstacle_speed"].append(
+                        vm.debug_emergency_obstacle_speed)
+                    all_info[idx]["debug_emergency_expected_dis"].append(
+                        vm.debug_emergency_expected_dis)
+                    all_info[idx]["debug_emergency_acc_raw"].append(
+                        vm.debug_emergency_acc_raw)
+                    all_info[idx]["debug_emergency_acc_final"].append(
+                        vm.debug_emergency_acc_final)
+                    all_info[idx]["debug_emergency_next_speed"].append(
+                        vm.debug_emergency_next_speed)
 
                 # --- SUMO 车辆数据（通过 sumo2carla_ids 拿到 CARLA actor）---
                 # sumo2carla_ids: {sumo_id(str): carla_actor_id(int)}
@@ -253,6 +312,7 @@ def run_scenario(opt, scenario_params):
                     sumo_info[carla_actor_id]["sumo_id"].append(sumo_id)
                     sumo_info[carla_actor_id]["x"].append(loc.x)
                     sumo_info[carla_actor_id]["y"].append(loc.y)
+                    sumo_info[carla_actor_id]["time"].append(round(count, 3))
                     sumo_info[carla_actor_id]["lane_id"].append(wpt.lane_id)
                     sumo_info[carla_actor_id]["road_id"].append(wpt.road_id)
 

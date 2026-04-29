@@ -12,6 +12,8 @@ from datetime import datetime
 from opencda.scenario_testing.evaluations.utils import lprint
 import matplotlib.pyplot as plt
 import math
+import numpy as np
+from opencda.core.application.platooning.fsm import FSM
 
 class EvaluationManager(object):
     """
@@ -58,9 +60,9 @@ class EvaluationManager(object):
         - spd/tgt_spd/status 仅 CAV 有值，HDV 填空字符串
         """
         csv_path = os.path.join(self.eval_save_path, 'trajectory.csv')
-        fieldnames = ['vehicle_type', 'vehicle_id', 'frame',
+        fieldnames = ['vehicle_type', 'vehicle_id', 'frame', 'time',
                       'x', 'y', 'lane_id', 'road_id',
-                      'spd', 'tgt_spd', 'status',
+                      'spd', 'tgt_spd', 'brake', 'fsm', 'status',
                       'platoon_id', 'platoon_index',
                       'front_actor_id', 'front_status',
                       'lane_choice', 'used_lane_id',
@@ -70,7 +72,28 @@ class EvaluationManager(object):
                       'debug_front_actor_id', 'debug_front_status',
                       'debug_selected_lane_id', 'debug_finish_ref_lane',
                       'debug_ego_lane_id', 'debug_ego_yaw',
-                      'debug_waiting_order_hold']
+                      'debug_waiting_order_hold',
+                      'debug_selected_front_actor_id',
+                      'debug_selected_front_speed',
+                      'debug_selected_front_gap',
+                      'debug_selected_front_lane_id',
+                      'debug_selected_front_is_platoon',
+                      'debug_selected_front_source',
+                      'debug_selected_front_exclude_platoon',
+                      'debug_hazard_actor_id',
+                       'debug_hazard_speed',
+                       'debug_hazard_gap',
+                       'debug_hazard_lane_id',
+                       'debug_hazard_is_platoon',
+                       'debug_hazard_source',
+                       'debug_emergency_branch',
+                       'debug_emergency_obstacle_x',
+                       'debug_emergency_obstacle_y',
+                       'debug_emergency_obstacle_speed',
+                       'debug_emergency_expected_dis',
+                       'debug_emergency_acc_raw',
+                       'debug_emergency_acc_final',
+                       'debug_emergency_next_speed']
         with open(csv_path, 'w', newline='') as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
@@ -84,12 +107,15 @@ class EvaluationManager(object):
                         'vehicle_type': 'CAV',
                         'vehicle_id':   actor_id,
                         'frame':        frame,
+                        'time':         info['time'][frame] if info.get('time') else frame,
                         'x':            info['x'][frame],
                         'y':            info['y'][frame],
                         'lane_id':      info['lane_id'][frame] if info.get('lane_id') else '',
                         'road_id':      info['road_id'][frame] if info.get('road_id') else '',
                         'spd':          info['spd'][frame],
                         'tgt_spd':      info['tgt_spd'][frame],
+                        'brake':        info['brake'][frame] if info.get('brake') else '',
+                        'fsm':          info['fsm'][frame] if info.get('fsm') else '',
                         'status':       info['status'][frame].name if info.get('status') else '',
                         'platoon_id':   info['platoon_id'][frame] if info.get('platoon_id') else '',
                         'platoon_index': info['platoon_index'][frame] if info.get('platoon_index') else '',
@@ -111,6 +137,27 @@ class EvaluationManager(object):
                         'debug_ego_lane_id': info['debug_ego_lane_id'][frame] if info.get('debug_ego_lane_id') else '',
                         'debug_ego_yaw': info['debug_ego_yaw'][frame] if info.get('debug_ego_yaw') else '',
                         'debug_waiting_order_hold': info['debug_waiting_order_hold'][frame] if info.get('debug_waiting_order_hold') else '',
+                        'debug_selected_front_actor_id': info['debug_selected_front_actor_id'][frame] if info.get('debug_selected_front_actor_id') else '',
+                        'debug_selected_front_speed': info['debug_selected_front_speed'][frame] if info.get('debug_selected_front_speed') else '',
+                        'debug_selected_front_gap': info['debug_selected_front_gap'][frame] if info.get('debug_selected_front_gap') else '',
+                        'debug_selected_front_lane_id': info['debug_selected_front_lane_id'][frame] if info.get('debug_selected_front_lane_id') else '',
+                        'debug_selected_front_is_platoon': info['debug_selected_front_is_platoon'][frame] if info.get('debug_selected_front_is_platoon') else '',
+                        'debug_selected_front_source': info['debug_selected_front_source'][frame] if info.get('debug_selected_front_source') else '',
+                        'debug_selected_front_exclude_platoon': info['debug_selected_front_exclude_platoon'][frame] if info.get('debug_selected_front_exclude_platoon') else '',
+                        'debug_hazard_actor_id': info['debug_hazard_actor_id'][frame] if info.get('debug_hazard_actor_id') else '',
+                        'debug_hazard_speed': info['debug_hazard_speed'][frame] if info.get('debug_hazard_speed') else '',
+                        'debug_hazard_gap': info['debug_hazard_gap'][frame] if info.get('debug_hazard_gap') else '',
+                        'debug_hazard_lane_id': info['debug_hazard_lane_id'][frame] if info.get('debug_hazard_lane_id') else '',
+                        'debug_hazard_is_platoon': info['debug_hazard_is_platoon'][frame] if info.get('debug_hazard_is_platoon') else '',
+                        'debug_hazard_source': info['debug_hazard_source'][frame] if info.get('debug_hazard_source') else '',
+                        'debug_emergency_branch': info['debug_emergency_branch'][frame] if info.get('debug_emergency_branch') else '',
+                        'debug_emergency_obstacle_x': info['debug_emergency_obstacle_x'][frame] if info.get('debug_emergency_obstacle_x') else '',
+                        'debug_emergency_obstacle_y': info['debug_emergency_obstacle_y'][frame] if info.get('debug_emergency_obstacle_y') else '',
+                        'debug_emergency_obstacle_speed': info['debug_emergency_obstacle_speed'][frame] if info.get('debug_emergency_obstacle_speed') else '',
+                        'debug_emergency_expected_dis': info['debug_emergency_expected_dis'][frame] if info.get('debug_emergency_expected_dis') else '',
+                        'debug_emergency_acc_raw': info['debug_emergency_acc_raw'][frame] if info.get('debug_emergency_acc_raw') else '',
+                        'debug_emergency_acc_final': info['debug_emergency_acc_final'][frame] if info.get('debug_emergency_acc_final') else '',
+                        'debug_emergency_next_speed': info['debug_emergency_next_speed'][frame] if info.get('debug_emergency_next_speed') else '',
                     })
 
             # HDV 行（SUMO 车辆）
@@ -121,12 +168,15 @@ class EvaluationManager(object):
                         'vehicle_type': 'HDV',
                         'vehicle_id':   carla_actor_id,
                         'frame':        frame,
+                        'time':         info['time'][frame] if info.get('time') else frame,
                         'x':            info['x'][frame],
                         'y':            info['y'][frame],
                         'lane_id':      info['lane_id'][frame] if info.get('lane_id') else '',
                         'road_id':      info['road_id'][frame] if info.get('road_id') else '',
                         'spd':          '',
                         'tgt_spd':      '',
+                        'brake':        '',
+                        'fsm':          '',
                         'status':       '',
                         'platoon_id':   '',
                         'platoon_index': '',
@@ -148,8 +198,23 @@ class EvaluationManager(object):
                         'debug_ego_lane_id': '',
                         'debug_ego_yaw': '',
                         'debug_waiting_order_hold': '',
+                        'debug_selected_front_actor_id': '',
+                        'debug_selected_front_speed': '',
+                        'debug_selected_front_gap': '',
+                        'debug_selected_front_lane_id': '',
+                        'debug_selected_front_is_platoon': '',
+                        'debug_selected_front_source': '',
+                        'debug_selected_front_exclude_platoon': '',
+                        'debug_hazard_actor_id': '',
+                        'debug_hazard_speed': '',
+                        'debug_hazard_gap': '',
+                        'debug_hazard_lane_id': '',
+                        'debug_hazard_is_platoon': '',
+                        'debug_hazard_source': '',
                     })
         print(f'[EvalManager] Trajectory CSV saved → {csv_path}')
+
+        return csv_path
 
     def evaluate(self, veh_info=None, sumo_veh_info=None):
         """
@@ -168,7 +233,8 @@ class EvaluationManager(object):
         print('Platooning Evaluation Done.')
 
         if veh_info is not None:
-            self.save_trajectory_csv(veh_info, sumo_veh_info)
+            csv_path = self.save_trajectory_csv(veh_info, sumo_veh_info)
+            self.plot_cav_profiles(csv_path)
 
         # self.sivan_eval(log_file,veh_info)
         # self.pid_eval(log_file,veh_info)
@@ -259,6 +325,160 @@ class EvaluationManager(object):
             self.eval_save_path,
             'pid_info.svg' )
         fig.savefig(figure_save_path, dpi=2000)
+
+    @staticmethod
+    def _build_time_axis(veh):
+        if veh.get('time'):
+            return np.array(veh['time'], dtype=float)
+        return np.arange(len(veh.get('x', [])), dtype=float) * 0.1
+
+    @staticmethod
+    def _build_time_ticks(all_times):
+        if len(all_times) == 0:
+            return np.array([0.0])
+        start = math.floor(float(np.min(all_times)) * 10.0) / 10.0
+        end = math.ceil(float(np.max(all_times)) * 10.0) / 10.0
+        if end <= start:
+            end = start + 0.1
+        return np.round(np.arange(start, end + 0.05, 0.1), 1)
+
+    @staticmethod
+    def _fsm_to_numeric(fsm_values):
+        numeric = []
+        for value in fsm_values:
+            if isinstance(value, FSM):
+                numeric.append(value.value)
+            elif isinstance(value, str) and value in FSM.__members__:
+                numeric.append(FSM[value].value)
+            else:
+                numeric.append(np.nan)
+        return numeric
+
+    @staticmethod
+    def _to_float(value):
+        if value in (None, ''):
+            return None
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _snap_small_value(value, epsilon):
+        if value is None:
+            return None
+        return 0.0 if abs(value) <= epsilon else value
+
+    def _load_cav_profiles_from_csv(self, trajectory_csv_path):
+        cav_profiles = {}
+        stop_speed_epsilon_ms = 0.25 / 3.6
+        brake_epsilon = 1e-6
+
+        with open(trajectory_csv_path, 'r', newline='') as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                if row.get('vehicle_type') != 'CAV':
+                    continue
+
+                vehicle_id = row.get('vehicle_id', '')
+                if vehicle_id not in cav_profiles:
+                    cav_profiles[vehicle_id] = {
+                        'time': [],
+                        'spd': [],
+                        'tgt_spd': [],
+                        'brake': [],
+                        'fsm': []
+                    }
+
+                try:
+                    frame = int(row.get('frame', ''))
+                except (TypeError, ValueError):
+                    frame = len(cav_profiles[vehicle_id]['time'])
+
+                time_value = self._to_float(row.get('time'))
+                if time_value is None:
+                    time_value = frame * 0.1
+
+                cav_profiles[vehicle_id]['time'].append(time_value)
+                cav_profiles[vehicle_id]['spd'].append(
+                    self._snap_small_value(
+                        self._to_float(row.get('spd')),
+                        stop_speed_epsilon_ms))
+                cav_profiles[vehicle_id]['tgt_spd'].append(
+                    self._snap_small_value(
+                        self._to_float(row.get('tgt_spd')),
+                        stop_speed_epsilon_ms))
+                cav_profiles[vehicle_id]['brake'].append(
+                    self._snap_small_value(
+                        self._to_float(row.get('brake')),
+                        brake_epsilon))
+                cav_profiles[vehicle_id]['fsm'].append(
+                    row.get('fsm') or row.get('status') or '')
+
+        valid_profiles = []
+        for vehicle_id, profile in cav_profiles.items():
+            if not profile['time']:
+                continue
+
+            order = np.argsort(np.array(profile['time'], dtype=float))
+            normalized = {'vehicle_id': vehicle_id}
+            for key in ('time', 'spd', 'tgt_spd', 'brake', 'fsm'):
+                values = np.array(profile[key], dtype=object)
+                normalized[key] = values[order].tolist()
+            valid_profiles.append(normalized)
+
+        return valid_profiles
+
+    def plot_cav_profiles(self, trajectory_csv_path):
+        valid_vehs = self._load_cav_profiles_from_csv(trajectory_csv_path)
+        if not valid_vehs:
+            return
+
+        fig, axes = plt.subplots(3, 1, figsize=(12, 8), sharex=True)
+        all_times = np.concatenate([self._build_time_axis(veh) for veh in valid_vehs])
+        xticks = self._build_time_ticks(all_times)
+
+        for idx, veh in enumerate(valid_vehs):
+            t = self._build_time_axis(veh)
+            vehicle_label = f"CAV {veh.get('vehicle_id', idx)}"
+
+            if len(veh.get('spd', [])) == len(t):
+                axes[0].plot(t, veh['spd'], label=f"{vehicle_label} actual")
+            if len(veh.get('tgt_spd', [])) == len(t):
+                axes[0].plot(t, veh['tgt_spd'], linestyle='--', label=f"{vehicle_label} target")
+            if len(veh.get('brake', [])) == len(t):
+                axes[1].plot(t, veh['brake'], label=vehicle_label)
+            if len(veh.get('fsm', [])) == len(t):
+                axes[2].step(
+                    t,
+                    self._fsm_to_numeric(veh['fsm']),
+                    where='post',
+                    label=vehicle_label)
+
+        axes[0].set_ylabel('Speed (m/s)')
+        axes[0].set_title('Actual and Target Speed')
+        axes[1].set_ylabel('Brake')
+        axes[1].set_title('Brake Curve')
+        axes[2].set_ylabel('FSM')
+        axes[2].set_title('FSM State Switching')
+        axes[2].set_xlabel('Time (s)')
+
+        axes[2].set_yticks([state.value for state in FSM])
+        axes[2].set_yticklabels([state.name for state in FSM], fontsize=7)
+
+        for ax in axes:
+            ax.set_xlim(xticks[0], xticks[-1])
+            ax.set_xticks(xticks)
+            ax.tick_params(axis='x', labelrotation=90)
+            ax.grid(True, linestyle='--', alpha=0.35)
+            ax.legend(fontsize=8, ncol=2)
+
+        plt.tight_layout()
+        figure_save_path = os.path.join(
+            self.eval_save_path,
+            'cav_profile_overview.png')
+        fig.savefig(figure_save_path, dpi=300)
+        plt.close(fig)
     
     def sivan_eval(self,log_file,veh_info):
         # plot x

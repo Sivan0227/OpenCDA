@@ -13,6 +13,7 @@
 
 import collections
 import enum
+import inspect
 import logging
 import os
 
@@ -343,9 +344,43 @@ class SumoSimulation(object):
         # Structures to keep track of the spawned and destroyed vehicles at each time step.
         self.spawned_actors = set()
         self.destroyed_actors = set()
+        self._speed_mode_api_logged = False
 
         # Traffic light manager.
         self.traffic_light_manager = SumoTLManager()
+
+    def _log_speed_mode_debug(self, actor_id, phase):
+        """
+        Log runtime speed-mode information for mirrored CARLA actors.
+        """
+        try:
+            speed_mode = traci.vehicle.getSpeedMode(actor_id)
+        except traci.exceptions.TraCIException as error:
+            logging.warning('sumo-speedmode-check phase=%s actor=%s failed=%s',
+                            phase, actor_id, error)
+            return
+
+        if not self._speed_mode_api_logged:
+            try:
+                signature = inspect.signature(traci.vehicle.getSpeedMode)
+            except (TypeError, ValueError):
+                signature = 'unavailable'
+            doc = inspect.getdoc(traci.vehicle.getSpeedMode) or 'no-doc'
+            logging.warning(
+                'sumo-speedmode-api signature=%s actor_id_type=%s return_type=%s doc=%s',
+                signature,
+                type(actor_id).__name__,
+                type(speed_mode).__name__,
+                doc.splitlines()[0])
+            self._speed_mode_api_logged = True
+
+        logging.warning(
+            'sumo-speedmode-check phase=%s actor=%s actor_id_type=%s speed_mode=%s return_type=%s',
+            phase,
+            actor_id,
+            type(actor_id).__name__,
+            speed_mode,
+            type(speed_mode).__name__)
 
     @property
     def traffic_light_ids(self):
@@ -424,7 +459,10 @@ class SumoSimulation(object):
         actor_id = 'carla' + str(self._sequential_id)
         try:
             traci.vehicle.add(actor_id, 'carla_route', typeID=type_id)
+            traci.vehicle.setSpeedMode(actor_id, 96)
+            traci.vehicle.setEmergencyDecel(actor_id, 4.8)
             traci.vehicle.setLaneChangeMode(actor_id,0b000000000000)
+            # self._log_speed_mode_debug(actor_id, 'spawn')
         except traci.exceptions.TraCIException as error:
             logging.error('Spawn sumo actor failed: %s', error)
             return INVALID_ACTOR_ID
@@ -471,7 +509,10 @@ class SumoSimulation(object):
         yaw = transform.rotation.yaw
 
         traci.vehicle.moveToXY(vehicle_id, "", 0, loc_x, loc_y, angle=yaw, keepRoute=2)
+        traci.vehicle.setSpeedMode(vehicle_id, 96)
+        traci.vehicle.setEmergencyDecel(vehicle_id, 4.8)
         traci.vehicle.setLaneChangeMode(vehicle_id,0b000000000000)
+        # self._log_speed_mode_debug(vehicle_id, 'sync')
         if signals is not None:
             traci.vehicle.setSignals(vehicle_id, signals)
         return True

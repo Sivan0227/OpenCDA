@@ -37,9 +37,9 @@
 
     <!-- Option B (active): emergency braking / stop version -->
     <vehicle id="stop_v" type="stop_type" route="stop_route" depart="0"
-             departPos="90" departLane="3" departSpeed="20"
+             departPos="0" departLane="3" departSpeed="20"
              arrivalLane="3" color="255,0,0">
-        <stop lane="-38.0.00_3" endPos="50" until="30"/>
+        <stop lane="-38.0.00_3" endPos="10" until="30"/>
     </vehicle>
 
     <!-- Option C: two-stage gradual deceleration (20 -> 12 -> 5 m/s). Uncomment to use. -->

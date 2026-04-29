@@ -50,7 +50,7 @@ class Controller:
         # longitudinal related
         self.max_brake = args['max_brake']
         self.max_throttle = args['max_throttle']
-        self.max_dece = args.get('max_dece', 4.8)  # max deceleration in m/s^2
+        self.max_dece = args.get('max_dece', 9)  # max deceleration in m/s^2
 
         self._lon_k_p = args['lon']['k_p']
         self._lon_k_d = args['lon']['k_d']
@@ -76,8 +76,17 @@ class Controller:
         self.previous_speed = None
         self.current_acc = 0.
         self.previous_brake = 0.
-        self.brake_apply_rate = args.get('brake_apply_rate', 0.12)
+        self.brake_apply_rate = args.get('brake_apply_rate', 0.08)
         self.brake_release_rate = args.get('brake_release_rate', 0.20)
+        # emergency brake smoothing: rate-limit brake release in low-speed emergency decel
+        self.emergency_brake_smooth = True
+        self.brake_smooth_speed_threshold = args.get('brake_smooth_speed_threshold', 90.0)  # km/h (= 10 m/s)
+        self.brake_smooth_exit_speed = args.get('brake_smooth_exit_speed', 1.0)  # km/h (≈ 0.3 m/s)
+        self.brake_smooth_rate_per_sec = args.get('brake_smooth_rate_per_sec', 0.10)  # brake units/s
+        self.stop_brake_time_horizon = args.get(
+            'stop_brake_time_horizon', 0.35)  # seconds to settle into a stop
+        self.stop_brake_min = args.get(
+            'stop_brake_min', 0.001)  # holding brake near standstill
         # past steering
         self.past_steering = 0.
 
@@ -133,7 +142,7 @@ class Controller:
             to achieve target sped.
 
         """
-        error =( target_speed - self.current_speed)/6
+        error =( target_speed - self.current_speed)/4
         self._lat_ebuffer.append(error)
 
         if len(self._lat_ebuffer) >= 2:
@@ -196,28 +205,17 @@ class Controller:
         return np.clip((self._lat_k_p * _dot) + (self._lat_k_d *
                        _de) + (self._lat_k_i * _ie), -1.0, 1.0)
 
-    def _limited_brake(self, requested_brake):
+    def _limited_brake(self, requested_brake, slow_release=False):
         """
         Limit braking based on the measured deceleration from the last tick.
         """
         requested_brake = min(max(requested_brake, 0.0), self.max_brake)
-        target_brake = requested_brake
-
-        if self.current_acc < 0.0:
-            deceleration = -self.current_acc
-            if deceleration > self.max_dece:
-                target_brake = requested_brake * self.max_dece / deceleration
-
-        target_brake = min(max(target_brake, 0.0), self.max_brake)
-        brake_delta = target_brake - self.previous_brake
+        brake_delta = requested_brake - self.previous_brake
         if brake_delta > self.brake_apply_rate:
-            brake_delta = self.brake_apply_rate
-        elif brake_delta < -self.brake_release_rate:
-            brake_delta = -self.brake_release_rate
+            requested_brake = self.previous_brake + self.brake_apply_rate
 
-        self.previous_brake = min(
-            max(self.previous_brake + brake_delta, 0.0), self.max_brake)
-        return self.previous_brake
+        self.previous_brake = requested_brake
+        return requested_brake
 
     def _apply_longitudinal_control(self, control, acceleration):
         """
@@ -252,6 +250,7 @@ class Controller:
         """
         # control class for carla vehicle
         control = carla.VehicleControl()
+        raw_target_speed = target_speed
 
 
         # Clamp target_speed so deceleration never exceeds max_dece
@@ -262,14 +261,40 @@ class Controller:
         if target_speed == 0:
             control.steer = 0.0
             control.throttle = 0.0
-            control.brake = self._limited_brake(self.max_brake)
+            if self.current_speed <= 0.0:
+                control.brake = 0.0
+                self.previous_brake = 0.0
+            elif self.current_speed <= self.brake_smooth_exit_speed:
+                # vehicle nearly stopped: slowly release to a small holding brake
+                control.brake = self._limited_brake(
+                    self.stop_brake_min, slow_release=True)
+            else:
+                speed_ms = self.current_speed / 3.6
+                desired_stop_dece = min(
+                    self.max_dece,
+                    speed_ms / max(self.stop_brake_time_horizon, self.dt))
+                requested_brake = max(
+                    self.stop_brake_min,
+                    desired_stop_dece / max(self.max_dece, 1e-6) *
+                    self.max_brake)
+                control.brake = self._limited_brake(
+                    min(requested_brake, self.max_brake))
             control.hand_brake = False
+            print(
+                f"[PID] spd={self.current_speed:.2f} raw_target={raw_target_speed:.2f} "
+                f"clamped_target={target_speed:.2f} zero_target=True "
+                f"brake={control.brake:.3f} throttle={control.throttle:.3f}")
             return control
 
         acceleration = self.lon_run_step(target_speed)
         current_steering = 0.0 if waypoint is None else \
             self.lat_run_step(waypoint)
         self._apply_longitudinal_control(control, acceleration)
+        print(
+            f"[PID] spd={self.current_speed:.2f} raw_target={raw_target_speed:.2f} "
+            f"clamped_target={target_speed:.2f} zero_target=False "
+            f"accel_cmd={acceleration:.3f} brake={control.brake:.3f} "
+            f"throttle={control.throttle:.3f}")
         # print("break----->",)
         # print(self.current_speed,"acc =",acceleration,"break=",control.brake)
         # Steering regulation: changes cannot happen abruptly, can't steer too

@@ -11,6 +11,7 @@ from opencda.core.actuation.control_manager \
     import ControlManager
 from opencda.core.application.platooning.platoon_behavior_agent\
     import PlatooningBehaviorAgent
+from opencda.core.application.platooning.fsm import FSM
 from opencda.core.common.v2x_manager \
     import V2XManager
 from opencda.core.sensing.localization.localization_manager \
@@ -114,6 +115,27 @@ class VehicleManager(object):
         self.debug_ego_lane_id = None
         self.debug_ego_yaw = None
         self.debug_waiting_order_hold = False
+        self.debug_selected_front_actor_id = None
+        self.debug_selected_front_speed = None
+        self.debug_selected_front_gap = None
+        self.debug_selected_front_lane_id = None
+        self.debug_selected_front_is_platoon = None
+        self.debug_selected_front_source = ''
+        self.debug_selected_front_exclude_platoon = False
+        self.debug_hazard_actor_id = None
+        self.debug_hazard_speed = None
+        self.debug_hazard_gap = None
+        self.debug_hazard_lane_id = None
+        self.debug_hazard_is_platoon = None
+        self.debug_hazard_source = ''
+        self.debug_emergency_branch = ''
+        self.debug_emergency_obstacle_x = None
+        self.debug_emergency_obstacle_y = None
+        self.debug_emergency_obstacle_speed = None
+        self.debug_emergency_expected_dis = None
+        self.debug_emergency_acc_raw = None
+        self.debug_emergency_acc_final = None
+        self.debug_emergency_next_speed = None
 
         # v2x module
         self.v2x_manager = V2XManager(cav_world, v2x_config, self.vid)
@@ -171,6 +193,8 @@ class VehicleManager(object):
                         'static_bev': None}
         self.target_speed = 0
         self.collision_flag = False
+        self.last_control = None
+        self.last_brake = 0.0
 
     
     def set_lane_choice(self,lane_choice):
@@ -281,11 +305,16 @@ class VehicleManager(object):
         if target_speed == -1000:
             return -1000
         self.left_block,self.right_block = self.agent.data_collect_check_block() 
-        self.collision_flag = self.check_collision(self.localizer.get_ego_pos().location)     
+        self.collision_flag = self.check_collision(self.localizer.get_ego_pos().location)
+        if isinstance(self.agent, PlatooningBehaviorAgent):
+            self.controller.controller.emergency_brake_smooth = False
         control = self.controller.run_step(target_speed, target_pos)
         # print("current_speed",round(self.vehicle.get_velocity().x*3.6,3),"target_speed",round(target_speed,3),"brake",round(control.brake,3))
         # print("location",self.localizer.get_ego_pos().location.x)
         self.target_speed = target_speed
+        self.last_control = control
+        self.last_brake = control.brake
+        print(f"[VM id={self.vehicle.id}] spd={self.controller.controller.current_speed:.2f} target={target_speed:.2f} brake={self.last_brake:.3f}")
         # dump data
         if self.data_dumper:
             self.data_dumper.run_step(self.perception_manager,
@@ -308,6 +337,8 @@ class VehicleManager(object):
             self.localizer.get_ego_pos().location)
         control = self.controller.run_step(target_speed, target_pos)
         self.target_speed = target_speed
+        self.last_control = control
+        self.last_brake = control.brake
 
         if self.data_dumper:
             self.data_dumper.run_step(self.perception_manager,

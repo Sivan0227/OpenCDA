@@ -397,6 +397,10 @@ class PlatooningManager(object):
         if control_list[0] == -1000:
             return control_list
         for (i, control) in enumerate(control_list):
+            vm = self.vehicle_manager_list[i]
+            print(
+                f"[APPLY id={vm.vehicle.id}] throttle={control.throttle:.3f} "
+                f"brake={control.brake:.3f} steer={control.steer:.3f}")
             self.vehicle_manager_list[i].vehicle.apply_control(control)
 
         return control_list

@@ -261,7 +261,12 @@ def run_scenario(opt, scenario_params):
         trigger = False
         his_info_dict = {'vehs_info':{},'platoon_num':[],'collision':[]}
         for idx, vm in enumerate(all_vm):
-            his_info_dict['vehs_info'].setdefault(idx,{'x':[],'y':[],'spd':[],'state':[],'lane':[],'left_block':[],'right_block':[],'lc_state':[],'block_x':[],'block_v':[],'collision':[]})
+            his_info_dict['vehs_info'].setdefault(
+                idx,
+                {'time': [], 'x': [], 'y': [], 'spd': [], 'tgt_spd': [],
+                 'brake': [], 'state': [], 'lane': [], 'left_block': [],
+                 'right_block': [], 'lc_state': [], 'block_x': [],
+                 'block_v': [], 'collision': []})
         end_flag = False
 
         # [OPT#6] Incremental write setup:
@@ -352,9 +357,12 @@ def run_scenario(opt, scenario_params):
 
                 for idx, vm in enumerate(all_vm):
                     veh_frame = {}
+                    veh_frame['time'] = round(count * dt, 3)
                     veh_frame['x']   = vm.agent._ego_pos.location.x
                     veh_frame['y']   = vm.agent._ego_pos.location.y
                     veh_frame['spd'] = round(vm.agent._ego_speed / 3.6, 2)
+                    veh_frame['tgt_spd'] = round(vm.target_speed / 3.6, 2)
+                    veh_frame['brake'] = round(vm.last_brake, 4)
                     veh_frame['state'] = vm.v2x_manager.platooning_plugin.status.name
                     # [OPT#5] Reuse lane_id cached in left_block/right_block step; the FSM
                     # already calls get_waypoint() internally.  Here we still need it for
@@ -428,9 +436,10 @@ def run_scenario(opt, scenario_params):
         his_info_dict = {'vehs_info': {}, 'platoon_num': [], 'collision': []}
         for idx in range(vm_count):
             his_info_dict['vehs_info'][idx] = {
-                'x': [], 'y': [], 'spd': [], 'state': [], 'lane': [],
-                'left_block': [], 'right_block': [], 'lc_state': [],
-                'block_x': [], 'block_v': [], 'collision': []
+                'time': [], 'x': [], 'y': [], 'spd': [], 'tgt_spd': [],
+                'brake': [], 'state': [], 'lane': [], 'left_block': [],
+                'right_block': [], 'lc_state': [], 'block_x': [],
+                'block_v': [], 'collision': []
             }
         with open(tmp_path, 'r', encoding='utf-8') as tmp_f:
             for line in tmp_f:
@@ -442,7 +451,8 @@ def run_scenario(opt, scenario_params):
                 his_info_dict['collision'].append(frame['collision'])
                 for idx in range(vm_count):
                     vf = frame['vehs_info'].get(str(idx)) or frame['vehs_info'].get(idx, {})
-                    for key in ('x', 'y', 'spd', 'state', 'lane',
+                    for key in ('time', 'x', 'y', 'spd', 'tgt_spd',
+                                'brake', 'state', 'lane',
                                 'left_block', 'right_block', 'lc_state',
                                 'block_x', 'block_v', 'collision'):
                         his_info_dict['vehs_info'][idx][key].append(vf.get(key))
