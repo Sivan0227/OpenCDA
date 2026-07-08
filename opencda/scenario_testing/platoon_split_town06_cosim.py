@@ -11,6 +11,7 @@ import csv
 import time
 import random
 import shutil
+import hashlib
 import xml.etree.ElementTree as ET
 import numpy as np
 import carla
@@ -30,7 +31,7 @@ RUNTIME_DEBUG = os.environ.get(
 FLOW_0_L2_BASE_DEPART_POS = 20.0
 FLOW_0_L2_DEPART_POS_JITTER = 10.0
 TOWN06_SUMO_BASENAME = "Town06_split"
-
+TOWN06_BASE_SUMO_SPEED_MS = 13.89
 
 def _snap_small_value(value, epsilon):
     return 0.0 if abs(value) <= epsilon else value
@@ -117,6 +118,30 @@ def _set_or_disable_flow(root, flow_id, vehs_per_hour):
     return flow
 
 
+def _apply_background_flow_speed(root, info):
+    speed_kmh = info.get("speed_kmh", None)
+    if speed_kmh in (None, ""):
+        return
+    try:
+        speed_ms = float(speed_kmh) / 3.6
+    except (TypeError, ValueError):
+        return
+    if speed_ms <= 0.0:
+        return
+
+    speed_text = f"{speed_ms:.2f}"
+    speed_factor = speed_ms / TOWN06_BASE_SUMO_SPEED_MS
+    for type_id in ("DEFAULT_VEHTYPE", "vType_0"):
+        vehicle_type = root.find(f'.//vType[@id = "{type_id}"]')
+        if vehicle_type is None:
+            continue
+        vehicle_type.set("maxSpeed", speed_text)
+        vehicle_type.set("speedFactor", f"normc({speed_factor:.3f},0.00)")
+
+    for flow in root.findall(".//flow"):
+        flow.set("departSpeed", speed_text)
+
+
 def _apply_stop_until_override(root, info):
     stop_elem = root.find('.//vehicle[@id = "stop_v"]/stop')
     if stop_elem is None:
@@ -141,6 +166,13 @@ def _safe_path_token(value, fallback="case"):
     ]
     token = "".join(safe).strip("_")
     return token or fallback
+
+
+def _short_sumo_case_base(output_tag):
+    token = _safe_path_token(output_tag)
+    digest = hashlib.sha1(token.encode("utf-8")).hexdigest()[:10]
+    prefix = token[:48].strip("_") or "case"
+    return f"{TOWN06_SUMO_BASENAME}_{prefix}_{digest}"
 
 
 def _write_case_sumo_cfg(sumo_dir, base_name, route_name):
@@ -172,6 +204,7 @@ def _apply_town06_flow_override(current_path, label_tpl, info):
     doc = ET.parse(route_template_path)
     root = doc.getroot()
     _apply_stop_until_override(root, info)
+    _apply_background_flow_speed(root, info)
 
     if max(main_flow, ramp_flow) > 0.0:
         main_flow_ids = [
@@ -191,7 +224,7 @@ def _apply_town06_flow_override(current_path, label_tpl, info):
     repo_root = os.path.abspath(os.path.join(current_path, "../.."))
     output_tag = info.get("output_tag") or info.get("current_idx") or \
         info.get("case_id") or "case"
-    case_base = f"{TOWN06_SUMO_BASENAME}_{_safe_path_token(output_tag)}"
+    case_base = _short_sumo_case_base(output_tag)
     sumo_dir = os.path.join(repo_root, "data_outputs", "gfs",
                             "sumo_cases", case_base)
     os.makedirs(sumo_dir, exist_ok=True)

@@ -257,13 +257,16 @@ class Controller:
         raw_target_speed = target_speed
 
 
-        # Clamp target_speed so deceleration never exceeds max_dece
-        min_allowed_speed = max(
-            0, self.current_speed - self.max_dece * self.dt * 3.6)
-        target_speed = max(target_speed, min_allowed_speed)
+        zero_target_requested = target_speed == 0
+        if not zero_target_requested:
+            # Clamp target_speed so deceleration never exceeds max_dece
+            min_allowed_speed = max(
+                0, self.current_speed - self.max_dece * self.dt * 3.6)
+            target_speed = max(target_speed, min_allowed_speed)
 
-        if target_speed == 0:
-            control.steer = 0.0
+        if zero_target_requested:
+            current_steering = 0.0 if waypoint is None else \
+                self.lat_run_step(waypoint)
             control.throttle = 0.0
             if self.current_speed <= 0.0:
                 control.brake = 0.0
@@ -289,6 +292,16 @@ class Controller:
                     f"[PID] spd={self.current_speed:.2f} raw_target={raw_target_speed:.2f} "
                     f"clamped_target={target_speed:.2f} zero_target=True "
                     f"brake={control.brake:.3f} throttle={control.throttle:.3f}")
+            if current_steering > self.past_steering + 0.2:
+                current_steering = self.past_steering + 0.2
+            elif current_steering < self.past_steering - 0.2:
+                current_steering = self.past_steering - 0.2
+            if current_steering >= 0:
+                control.steer = min(self.max_steering, current_steering)
+            else:
+                control.steer = max(-self.max_steering, current_steering)
+            control.manual_gear_shift = False
+            self.past_steering = control.steer
             return control
 
         acceleration = self.lon_run_step(target_speed)

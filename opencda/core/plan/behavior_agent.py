@@ -111,6 +111,7 @@ class BehaviorAgent(object):
         self.emgc_lc_time = config_yaml['emgc_lc_time']
         self.break_distance = 0
         self.ttc = 1000
+        self._keep_waypoint_on_hazard_stop = False
         # collision checker
         self._collision_check = CollisionChecker(
             time_ahead=config_yaml['collision_time_ahead'])
@@ -1109,6 +1110,13 @@ class BehaviorAgent(object):
         if car_following_flag:
             if distance < max(self.break_distance, 3):
                 # print("--------------------------------------------->")
+                if getattr(self, '_keep_waypoint_on_hazard_stop', False):
+                    trace_start = self._perf_start()
+                    target_speed, target_loc = self._local_planner.run_step(
+                        rx, ry, rk, target_speed=0)
+                    self._perf_add_elapsed(
+                        'behavior_local_planner_ms', trace_start)
+                    return target_speed, target_loc
                 return 0, None
 
             target_speed = self.car_following_manager(obstacle_vehicle, distance, target_speed)

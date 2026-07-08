@@ -241,23 +241,35 @@ def _binned_lane_points(points, xmin, xmax, bin_count=24):
 
 def _fit_lane_centerline(points, xmin, xmax):
     binned = _binned_lane_points(points, xmin, xmax)
+    xs_all = [item[0] for item in points if xmin <= item[0] <= xmax]
+    if xs_all:
+        observed_min = max(min(xs_all), xmin)
+        observed_max = min(max(xs_all), xmax)
+    else:
+        observed_min, observed_max = xmin, xmax
+    enough_coverage = xs_all and \
+        (observed_max - observed_min) >= (xmax - xmin) * 0.25
+    line_xmin = xmin if enough_coverage else observed_min
+    line_xmax = xmax if enough_coverage else observed_max
+
     if len(binned) >= 2:
         xs = np.array([item[0] for item in binned], dtype=float)
         ys = np.array([item[1] for item in binned], dtype=float)
         slope, intercept = np.polyfit(xs, ys, 1)
-        y0 = float(slope * xmin + intercept)
-        y1 = float(slope * xmax + intercept)
+        y0 = float(slope * line_xmin + intercept)
+        y1 = float(slope * line_xmax + intercept)
         return {
-            "points": [(xmin, y0), (xmax, y1)],
-            "label_x": xmin,
+            "points": [(line_xmin, y0), (line_xmax, y1)],
+            "label_x": line_xmin,
             "label_y": y0,
-            "sort_y": float(slope * ((xmin + xmax) / 2.0) + intercept),
+            "sort_y": float(
+                slope * ((line_xmin + line_xmax) / 2.0) + intercept),
         }
     if points:
         y = float(np.median([item[1] for item in points]))
         return {
-            "points": [(xmin, y), (xmax, y)],
-            "label_x": xmin,
+            "points": [(line_xmin, y), (line_xmax, y)],
+            "label_x": line_xmin,
             "label_y": y,
             "sort_y": y,
         }

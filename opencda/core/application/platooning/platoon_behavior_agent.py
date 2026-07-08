@@ -240,6 +240,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             'rolling_frozen': False,
         }
         self._single_mode_start_time = None
+        self._single_lane_change_allowed = False
         self._last_dynamic_switch_time = -float('inf')
         self._waiting_preferred_direction = None
         self._waiting_preferred_since = None
@@ -314,7 +315,66 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         self.vehicle_manager.debug_dece_needed = dece_needed
         self.vehicle_manager.debug_status_before = status_before.name
         self.vehicle_manager.debug_status_after = new_status.name
+        if new_status != FSM.SINGLE:
+            self._single_lane_change_allowed = False
         self.v2x_manager.set_platoon_status(new_status)
+
+    def _remaining_active_platoon_members(self):
+        platoon_manager, platoon_id = self.v2x_manager.get_platoon_manager()
+        if platoon_manager is None or platoon_id is None:
+            return [self.vehicle_manager]
+        vehicle_manager_list = platoon_manager.vehicle_manager_list
+        if platoon_id < 0 or platoon_id >= len(vehicle_manager_list):
+            return [self.vehicle_manager]
+
+        active_members = []
+        for vm in vehicle_manager_list[platoon_id:]:
+            if vm.v2x_manager.get_platoon_status() == FSM.SINGLE:
+                break
+            active_members.append(vm)
+        return active_members or [self.vehicle_manager]
+
+    def _recover_from_single_front(self, front_vehicle_manager):
+        active_members = self._remaining_active_platoon_members()
+        if len(active_members) > 1:
+            self.v2x_manager.platooning_plugin.set_leader(True)
+            self.v2x_manager.set_platoon_front(None)
+            self._set_platoon_status_debug(
+                FSM.LEADING_MODE,
+                'follower_front_single_recover_leading',
+                front_vehicle_manager=front_vehicle_manager)
+        else:
+            self.v2x_manager.platooning_plugin.set_leader(False)
+            self._single_lane_change_allowed = True
+            self._set_platoon_status_debug(
+                FSM.SINGLE,
+                'follower_front_single_recover_single',
+                front_vehicle_manager=front_vehicle_manager)
+
+    def _front_obstacle_requires_emergency_recovery_guard(self):
+        nearest_veh, nearest_diff_x, nearest_spd, nearest_box, nearest_loc = \
+            self._scan_front_vehicle(exclude_platoon=True, exclude_cav=True)
+        if nearest_veh is None or nearest_loc is None or nearest_box is None:
+            return False, None, None, None, 0.0
+        if not self._is_longitudinal_emergency_hazard(nearest_loc):
+            return False, None, None, None, 0.0
+
+        if nearest_spd is None or not np.isfinite(nearest_spd):
+            nearest_spd = 0.0
+        dece_needed = self.calcu_decele(
+            nearest_loc, nearest_spd, nearest_box)
+        if dece_needed < self.emergency_tail_min_dece:
+            return False, None, None, None, dece_needed
+
+        self.vehicle_manager.debug_hazard_actor_id = \
+            self._get_debug_actor_id(nearest_veh)
+        self.vehicle_manager.debug_hazard_speed = nearest_spd
+        self.vehicle_manager.debug_hazard_gap = max(nearest_diff_x, 0.0)
+        self.vehicle_manager.debug_hazard_lane_id = \
+            self.get_cached_waypoint(nearest_loc).lane_id
+        self.vehicle_manager.debug_hazard_is_platoon = False
+        self.vehicle_manager.debug_hazard_source = 'recovery_guard'
+        return True, nearest_loc, nearest_spd, nearest_box, dece_needed
 
     def _remember_emergency_obstacle(self, obstacle_veh_loc,
                                      obstacle_veh_spd, obstacle_veh_box):
@@ -983,8 +1043,21 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             lane_change_allowed=True):
         perf_before = dict(self.perf_last_agent_run) \
             if self._perf_trace_enabled() else {}
-        result = super().run_step(
-            target_speed, collision_detector_enabled, lane_change_allowed)
+        keep_waypoint_on_hazard_stop = (
+            trace_prefix == 'emergency_changing' and
+            self.vehicle_manager.lane_choice in ('left', 'right') and
+            self.v2x_manager.get_platoon_status() in [
+                FSM.WAITING_LANE_CHANGING,
+                FSM.LEADER_LANE_CHANGING,
+                FSM.EMERGENCY_LANE_CHANGING])
+        previous_keep_waypoint = getattr(
+            self, '_keep_waypoint_on_hazard_stop', False)
+        self._keep_waypoint_on_hazard_stop = keep_waypoint_on_hazard_stop
+        try:
+            result = super().run_step(
+                target_speed, collision_detector_enabled, lane_change_allowed)
+        finally:
+            self._keep_waypoint_on_hazard_stop = previous_keep_waypoint
         self._perf_record_scope_delta(
             trace_prefix, perf_before, self._SINGLE_BEHAVIOR_TRACE_KEYS)
         return result
@@ -1027,6 +1100,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 self._single_mode_start_time = self._sim_time
         else:
             self._single_mode_start_time = None
+            self._single_lane_change_allowed = False
         self.vehicle_manager.debug_reason = ''
         self.vehicle_manager.debug_dece_needed = None
         self.vehicle_manager.debug_status_before = status.name
@@ -1324,10 +1398,28 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                                 dece_needed,
                                 front_vehicle_manager)
                     else:
-                        self._set_platoon_status_debug(
-                            FSM.MAINTINING,
-                            'follower_front_single_recover',
-                            front_vehicle_manager=front_vehicle_manager)
+                        guard_hazard, obstacle_veh_loc, obstacle_veh_spd, \
+                            obstacle_veh_box, dece_needed = \
+                            self._front_obstacle_requires_emergency_recovery_guard()
+                        if guard_hazard:
+                            self._remember_emergency_obstacle(
+                                obstacle_veh_loc, obstacle_veh_spd,
+                                obstacle_veh_box)
+                            if not self._deceleration_is_enough(dece_needed):
+                                self._set_platoon_status_debug(
+                                    FSM.EMERGENCY_LANE_CHANGING,
+                                    'follower_front_single_recovery_lane_change',
+                                    dece_needed,
+                                    front_vehicle_manager)
+                            else:
+                                self._set_platoon_status_debug(
+                                    FSM.EMERGENCY_DECELERATING,
+                                    'follower_front_single_recovery_decelerate',
+                                    dece_needed,
+                                    front_vehicle_manager)
+                        else:
+                            self._recover_from_single_front(
+                                front_vehicle_manager)
                 else: # 如果前车已经恢复maintain，本车也恢复
                     if front_status in [FSM.MAINTINING, FSM.LEADING_MODE]:
                         logger.debug("here_2")
@@ -1549,11 +1641,14 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             # 如需恢复超车能力，请在退出 SINGLE 状态时将 overtake_allowed
             # 重置为 self.overtake_allowed_origin。
             # ----------------------------------------------------------------
-            self.overtake_allowed = False
+            single_lane_change_allowed = self._single_lane_change_allowed
+            self.overtake_allowed = self.overtake_allowed_origin \
+                if single_lane_change_allowed else False
             trace_status_start = self._perf_start()
             result = self._run_scoped_behavior_step(
                 'single', 85, collision_detector_enabled,
-                lane_change_allowed=False)
+                lane_change_allowed=lane_change_allowed
+                if single_lane_change_allowed else False)
             self._perf_add_elapsed(
                 'single_super_run_step_ms', trace_status_start)
             self._perf_add_elapsed(
@@ -3665,6 +3760,10 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             return None
         return 'left' if target_lane_id > origin_lane_id else 'right'
 
+    @staticmethod
+    def _angle_diff_deg(angle, reference):
+        return (angle - reference + 180.0) % 360.0 - 180.0
+
     def _restore_committed_lane_change_session(
             self, ego_vehicle_lane=None, origin_lane_id=None):
         if ego_vehicle_lane is None:
@@ -3682,14 +3781,15 @@ class PlatooningBehaviorAgent(BehaviorAgent):
             return False
 
         self._lc_tail_origin_lane_id = origin_lane_id
-        self._lc_target_lane_id = ego_vehicle_lane
+        if self._lc_target_lane_id is None:
+            self._lc_target_lane_id = ego_vehicle_lane
         self._lc_committed_latched = True
         self.vehicle_manager.set_lane_choice(direction)
         platooning_manager = self._get_platoon_manager()
         if platooning_manager is not None:
             platooning_manager.set_lane_choice(
                 'left' if direction == 'right' else 'right')
-        self.vehicle_manager.debug_selected_lane_id = ego_vehicle_lane
+        self.vehicle_manager.debug_selected_lane_id = self._lc_target_lane_id
         self.vehicle_manager.debug_finish_ref_lane = origin_lane_id
         return True
 
@@ -3932,6 +4032,9 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         last_member_lane_id = last_member_vm.used_lane_id
         finish_ref_lane = self._lc_tail_origin_lane_id \
             if self._lc_tail_origin_lane_id is not None else last_member_lane_id
+        non_dynamic_left_last_member_lane = (
+            not self.fsm_dynamic_switch_enabled and
+            ego_vehicle_lane != last_member_lane_id)
         restored_committed_lane_change = \
             self._restore_committed_lane_change_session(
                 ego_vehicle_lane, finish_ref_lane)
@@ -3976,7 +4079,8 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                     'lane_change_restore_committed_target_lane'
             # logger.debug(ego_vehicle_lane, finish_ref_lane)
             if target_lane_id is not None and ego_vehicle_lane == target_lane_id:
-                if not self._lc_target_lane_locked:
+                if self.fsm_dynamic_switch_enabled and \
+                        not self._lc_target_lane_locked:
                     next_same_lane = [
                         candidate for candidate in self.get_ego_next_waypoints(
                             max(lane_change_t * self._ego_speed / 3.6, 5))
@@ -3998,7 +4102,9 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 # logger.debug("说明已经到另一个车道")
                 lane_center_offset = abs(
                     ego_vehicle_loc.y - ego_wpt.transform.location.y)
-                yaw_abs = abs(ego_vehicle_yaw)
+                lane_yaw = ego_wpt.transform.rotation.yaw
+                yaw_abs = abs(
+                    self._angle_diff_deg(ego_vehicle_yaw, lane_yaw))
                 if yaw_abs < 2.5 and lane_center_offset < 0.25:
                     self._lc_finish_stable_count += 1
                 else:
@@ -4028,6 +4134,10 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                 refresh_destination = not self._lc_destination_set or \
                     (self.fsm_dynamic_switch_enabled and
                      not self._lc_target_lane_locked)
+                if non_dynamic_left_last_member_lane:
+                    refresh_destination = False
+                    self.vehicle_manager.debug_reason = \
+                        'lane_change_keep_destination_after_lane_entry'
                 if refresh_destination:
                     lane_wpt = self._candidate_lane_waypoint_at_time(
                         self.vehicle_manager.lane_choice, lane_change_t)
@@ -4055,16 +4165,25 @@ class PlatooningBehaviorAgent(BehaviorAgent):
                     self._lc_destination_set = True
 
         else:
+            if non_dynamic_left_last_member_lane:
+                self._lc_finish_stable_count = 0
+                self.vehicle_manager.debug_reason = \
+                    'lane_change_skip_rechoose_after_lane_entry'
+                return (
+                    *self._run_scoped_behavior_step(
+                        'emergency_changing',
+                        max(1.3 * self._ego_speed, 5)),
+                    FSM.EMERGENCY_LANE_CHANGING)
+
             self._lc_finish_stable_count = 0
             self._lc_target_lane_locked = False
             self._lc_committed_latched = False
             # below：第一次选择车道
-            # Fix3: snapshot tail vehicle's current lane as the baseline for finish detection.
-            # Must happen here (first tick) because used_lane_id gets frozen in EMERGENCY_LC
-            # state and may be updated to the wrong value later in the session.
-            self._lc_tail_origin_lane_id = last_member_lane_id
+            # Snapshot this vehicle's origin lane as the baseline for finish
+            # detection; the target lane is locked after lane_choice is set.
+            self._lc_tail_origin_lane_id = ego_vehicle_lane
             self._lc_committed_latched = False
-            self.vehicle_manager.debug_finish_ref_lane = last_member_lane_id
+            self.vehicle_manager.debug_finish_ref_lane = ego_vehicle_lane
 
             # distance, angle = \
             #     cal_distance_angle(
@@ -4213,6 +4332,7 @@ class PlatooningBehaviorAgent(BehaviorAgent):
         active_context = dict(self._get_gfs_context())
         if active_context.get('active', False):
             self._gfs_local_context = active_context
+        self._single_lane_change_allowed = False
         self.v2x_manager.set_platoon_status(FSM.SINGLE)
         self._single_mode_start_time = self._sim_time
         self.vehicle_manager.debug_reason = 'lane_change_finish_manager'
