@@ -5,6 +5,8 @@ Basic class of CAV
 # Author: Runsheng Xu <rxx3386@ucla.edu>
 # License: TDG-Attribution-NonCommercial-NoDistrib
 
+import os
+import time
 import uuid
 
 from opencda.core.actuation.control_manager \
@@ -23,6 +25,10 @@ from opencda.core.plan.behavior_agent \
     import BehaviorAgent
 from opencda.core.map.map_manager import MapManager
 from opencda.core.common.data_dumper import DataDumper
+
+RUNTIME_DEBUG = os.environ.get(
+    "OPENCDA_RUNTIME_DEBUG", "").lower() in {"1", "true", "yes", "on"}
+PERF_TRACE = bool(os.environ.get("OPENCDA_TICK_TRACE_PATH", "").strip())
 
 
 class VehicleManager(object):
@@ -114,6 +120,7 @@ class VehicleManager(object):
         self.debug_finish_ref_lane = None
         self.debug_ego_lane_id = None
         self.debug_ego_yaw = None
+        self.debug_lane_change_time = None
         self.debug_waiting_order_hold = False
         self.debug_selected_front_actor_id = None
         self.debug_selected_front_speed = None
@@ -136,6 +143,26 @@ class VehicleManager(object):
         self.debug_emergency_acc_raw = None
         self.debug_emergency_acc_final = None
         self.debug_emergency_next_speed = None
+        self.debug_dynamic_hazard_source = ''
+        self.debug_dynamic_hazard_x = None
+        self.debug_dynamic_hazard_gap = None
+        self.debug_dynamic_dece_needed = None
+        self.debug_gfs_event_id = None
+        self.debug_gfs_event_active = False
+        self.debug_gfs_threshold = None
+        self.debug_gfs_normalized_output = None
+        self.debug_gfs_trigger_ttc = None
+        self.debug_gfs_event_source = ''
+        self.debug_gfs_r_lon = None
+        self.debug_gfs_h_risk = None
+        self.debug_gfs_c_lon = None
+        self.debug_gfs_c_space = None
+        self.debug_gfs_g_cap = None
+        self.debug_gfs_rule_set_id = ''
+        self.debug_gfs_rule_activations_json = ''
+        self.debug_gfs_rule_contributions_json = ''
+        self.debug_gfs_cost_active = True
+        self.debug_gfs_single_start_time = None
 
         # v2x module
         self.v2x_manager = V2XManager(cav_world, v2x_config, self.vid)
@@ -195,6 +222,8 @@ class VehicleManager(object):
         self.collision_flag = False
         self.last_control = None
         self.last_brake = 0.0
+        self.perf_last_update = {}
+        self.perf_last_run = {}
 
     
     def set_lane_choice(self,lane_choice):
@@ -233,21 +262,28 @@ class VehicleManager(object):
 
     def check_collision(self,ego_vehicle_loc):
         collision_flag = False
+        ego_lane_id = self.agent.get_cached_waypoint(ego_vehicle_loc).lane_id
+        ego_extent = max(
+            self.agent.vehicle.bounding_box.extent.y,
+            self.agent.vehicle.bounding_box.extent.x)
         for o in self.agent.obstacle_vehicles:
             o_x = o.get_location().x
+            if ego_vehicle_loc.x >= o_x:
+                continue
 
-            o_waypoint = self.agent._map.get_waypoint(o.get_location())
-            o_lane_id = o_waypoint.lane_id
-            if ego_vehicle_loc.x < o_x:
-                if o_lane_id == self.agent._map.get_waypoint(ego_vehicle_loc).lane_id:
-                    expected_dis = o_x - ego_vehicle_loc.x
-                    expected_dis -= max(
-                                    o.get_bounding_box().extent.y,
-                                    o.get_bounding_box().extent.x) + max(
-                                    self.agent.vehicle.bounding_box.extent.y,
-                                    self.agent.vehicle.bounding_box.extent.x)
-                    if expected_dis <= 1:
-                        collision_flag = True
+            obstacle_extent = max(
+                o.get_bounding_box().extent.y,
+                o.get_bounding_box().extent.x)
+            if o_x - ego_vehicle_loc.x - obstacle_extent - ego_extent > 1:
+                continue
+
+            if hasattr(self.agent, "get_obstacle_lane_id"):
+                o_lane_id = self.agent.get_obstacle_lane_id(o)
+            else:
+                o_waypoint = self.agent.get_cached_waypoint(o.get_location())
+                o_lane_id = o_waypoint.lane_id
+            if o_lane_id == ego_lane_id:
+                collision_flag = True
             if collision_flag:
                 break
         return collision_flag
@@ -257,18 +293,40 @@ class VehicleManager(object):
         Call perception and localization module to
         retrieve surrounding info an ego position.
         """
+        trace_enabled = PERF_TRACE
+        perf = {}
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         # localization
         self.localizer.localize()
+        if trace_enabled:
+            perf["localize_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
 
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         ego_pos = self.localizer.get_ego_pos()
         ego_spd = self.localizer.get_ego_spd()
+        if trace_enabled:
+            perf["localizer_read_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
 
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         # object detection
         objects = self.perception_manager.detect(ego_pos)
+        if trace_enabled:
+            perf["perception_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
+            for key, value in getattr(
+                    self.perception_manager, "perf_last_detect", {}).items():
+                perf[f"perception_sub_{key}"] = float(value)
 
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         # update the ego pose for map manager
         self.map_manager.update_information(ego_pos)
+        if trace_enabled:
+            perf["map_update_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
 
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         # this is required by safety manager
         self.safety_input = {'ego_pos': ego_pos,
                         'ego_speed': ego_spd,
@@ -276,23 +334,48 @@ class VehicleManager(object):
                         'carla_map': self.carla_map,
                         'world': self.vehicle.get_world(),
                         'static_bev': self.map_manager.static_bev}
+        if trace_enabled:
+            perf["safety_input_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
+
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         self.safety_manager.update_info(self.safety_input)
         self.emergency_collision_status = {"front_collision":self.safety_manager.get_status()["front_collision"],'nearest_veh_info':self.safety_manager.get_status()['nearest_veh_info']}
         if self.safety_manager.get_status()["collect_label"]:
             self.collect_label = self.safety_manager.get_status()["collect_label"]
+        if trace_enabled:
+            perf["safety_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
+
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         # update ego position and speed to v2x manager,
         # and then v2x manager will search the nearby cavs
         # self.lane_id = self._map()
         self.v2x_manager.update_info(ego_pos, ego_spd)
+        if trace_enabled:
+            perf["v2x_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
 
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         self.agent.update_information(ego_pos, ego_spd, objects)
+        if trace_enabled:
+            perf["agent_update_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
+
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         # pass position and speed info to controller
         self.controller.update_info(ego_pos, ego_spd)
+        if trace_enabled:
+            perf["controller_update_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
+            self.perf_last_update = perf
 
     def run_step(self, target_speed=None,front_collision=None):
         """
         Execute one step of navigation.
         """
+        trace_enabled = PERF_TRACE
+        perf = {}
         # visualize the bev map if needed
         if not front_collision:
             front_collision = {'front_collision': False ,
@@ -300,26 +383,65 @@ class VehicleManager(object):
                                 {'spd': None, 
                                  'pos': None, 
                                  'bounding_box': None}}
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         self.map_manager.run_step()
+        if trace_enabled:
+            perf["map_step_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
+
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         target_speed, target_pos = self.agent.run_step(target_speed,front_collision)  
+        if trace_enabled:
+            perf["agent_run_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
+            for key, value in getattr(
+                    self.agent, "perf_last_agent_run", {}).items():
+                perf[f"agent_sub_{key}"] = float(value)
         if target_speed == -1000:
+            if trace_enabled:
+                self.perf_last_run = perf
             return -1000
+
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         self.left_block,self.right_block = self.agent.data_collect_check_block() 
+        if trace_enabled:
+            perf["block_check_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
+
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         self.collision_flag = self.check_collision(self.localizer.get_ego_pos().location)
+        if trace_enabled:
+            perf["collision_check_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
         if isinstance(self.agent, PlatooningBehaviorAgent):
             self.controller.controller.emergency_brake_smooth = False
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         control = self.controller.run_step(target_speed, target_pos)
+        if trace_enabled:
+            perf["controller_run_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
         # print("current_speed",round(self.vehicle.get_velocity().x*3.6,3),"target_speed",round(target_speed,3),"brake",round(control.brake,3))
         # print("location",self.localizer.get_ego_pos().location.x)
         self.target_speed = target_speed
         self.last_control = control
         self.last_brake = control.brake
-        print(f"[VM id={self.vehicle.id}] spd={self.controller.controller.current_speed:.2f} target={target_speed:.2f} brake={self.last_brake:.3f}")
+        if RUNTIME_DEBUG:
+            print(
+                f"[VM id={self.vehicle.id}] "
+                f"spd={self.controller.controller.current_speed:.2f} "
+                f"target={target_speed:.2f} brake={self.last_brake:.3f}")
         # dump data
         if self.data_dumper:
+            stage_start = time.perf_counter() if trace_enabled else 0.0
             self.data_dumper.run_step(self.perception_manager,
                                       self.localizer,
                                       self.agent)
+            if trace_enabled:
+                perf["data_dump_ms"] = (
+                    time.perf_counter() - stage_start) * 1000.0
+
+        if trace_enabled:
+            self.perf_last_run = perf
 
         return control
 

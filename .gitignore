@@ -145,6 +145,8 @@ opencda/evaluation_figures/
 *.save
 *cache*
 evaluation_outputs/
+data_outputs/
+chapter5_work/
 docs/tmp.py
 video_dumping
 *data_dumping*

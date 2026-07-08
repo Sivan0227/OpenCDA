@@ -1,16 +1,16 @@
 <routes>
    <vType carFollowModel="IDMM" id="vType_0" minGap="2.00" speedFactor="normc(1.00,0.00)" tau="0.6" vClass="passenger" />
    <vType Class="passenger" accel="0.5" changeLaneProb="0.0" color="255,255,255" id="DEFAULT_VEHTYPE" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" minGap="2.50" tau="1.0" />
-   <flow arrivalLane="2" begin="0.00" departLane="1" departPos="-10" departSpeed="25" end="500.00" endPos="3000" from="-1" id="flow_0" to="-3" type="DEFAULT_VEHTYPE" vehsPerHour="200" via="-3" />
+   <flow arrivalLane="2" begin="0.00" departLane="1" departPos="-10" departSpeed="25" end="500.00" endPos="3000" from="-1" id="flow_0" to="-3" type="DEFAULT_VEHTYPE" vehsPerHour="10" via="-3" />
    
-   <flow arrivalLane="first" begin="0.00" departLane="0" departPos="-30" departSpeed="25" end="2500.00" from="-2" id="flow_2" lcCooperative="-1" lcSpeedGain="0" lcStrategic="-1" to="-3" type="DEFAULT_VEHTYPE" vehsPerHour="200" via="-3" />
-   <vType decel="9" id="stop_type" maxspeed="0" minGap="2.00" tau="0.6" />
+   <flow arrivalLane="first" begin="0.00" departLane="0" departPos="-30" departSpeed="25" end="2500.00" from="-2" id="flow_2" lcCooperative="-1" lcSpeedGain="0" lcStrategic="-1" to="-3" type="DEFAULT_VEHTYPE" vehsPerHour="10" via="-3" />
+   <vType decel="9" id="stop_type" maxspeed="20" minGap="2.00" tau="0.6" />
    <route edges="-1 -3" id="stop_route" />
-   <vehicle arrivalLane="1" color="255, 0, 0" depart="0" departLane="0" departPos="-1000" departSpeed="0" id="stop_v" route="stop_route" type="stop_type">
+   <vehicle arrivalLane="1" color="255, 0, 0" depart="0" departLane="0" departPos="-170" departSpeed="20" id="stop_v" route="stop_route" type="stop_type">
       <stop endPos="200" lane="-3_1" until="40" />
    </vehicle>
    <vType changeLaneProb="0.0" decel="9" id="dece_type" lcCooperative="-1" lcKeepRight="0" lcLaneDiscipline="1000" lcSpeedGain="0" lcStrategic="-1" maxSpeed="2.78" minGap="2.00" tau="0.6" />
    <route edges="-3" id="dece_route" />
-   <vehicle arrivalLane="1" color="255, 0, 0" depart="15" departLane="1" departPos="188.6" departSpeed="2.78" id="dece_v" route="dece_route" type="dece_type" />
+   <vehicle arrivalLane="1" color="255, 0, 0" depart="15" departLane="1" departPos="2000" departSpeed="2.78" id="dece_v" route="dece_route" type="dece_type" />
    
 </routes>

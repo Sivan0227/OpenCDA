@@ -6,6 +6,7 @@ customized 3-lane freeway simplified map sorely with co-sim
 
 
 import os
+import math
 import numpy as np
 import carla
 import csv
@@ -74,6 +75,8 @@ def run_scenario(opt, scenario_params):
         count = 0
         dt = scenario_params["world"]["fixed_delta_seconds"]
         max_dec = scenario_params["platoon_base"]["max_dece"]
+        sim_duration = scenario_params.get("sim_duration", 30)
+        carla_map = scenario_manager.carla_map
         while True:
             pt_num = len(platoon_list[0].vehicle_manager_list)
             # if pt_num == 0:
@@ -118,15 +121,154 @@ def run_scenario(opt, scenario_params):
                 for i in single_cav_list:
                     print("single",i.v2x_manager.platooning_plugin.status)
             print("--->end")
-            if 30 >count >= 22: # 29 32.5
-                # print(all_vm)
+            if sim_duration > 0 and count >= sim_duration:
+                print(f"[Scenario] Reached sim_duration={sim_duration}s, stopping.")
+                break
+
+            if count >= 0:
                 for idx, vm in enumerate(all_vm):
-                    all_info[idx]["x"].append(vm.agent._ego_pos.location.x)
-                    all_info[idx]["y"].append(vm.agent._ego_pos.location.y)
-                    all_info[idx]["spd"].append(vm.agent._ego_speed/3.6)
-                    all_info[idx]["tgt_spd"].append(vm.target_speed/3.6)
-                    all_info[idx]["status"].append(vm.v2x_manager.platooning_plugin.status)
-                    # print(vm.collision_flag)
+                    loc = vm.agent._ego_pos.location
+                    wpt = carla_map.get_waypoint(loc)
+                    in_platoon = vm.v2x_manager.in_platoon()
+                    platoon_manager, platoon_index = \
+                        vm.v2x_manager.get_platoon_manager() \
+                        if in_platoon else (None, None)
+                    front_vm, _ = vm.v2x_manager.get_platoon_front_rear()
+                    vel = vm.vehicle.get_velocity()
+                    actual_speed = math.hypot(vel.x, vel.y)
+                    current_control = vm.vehicle.get_control()
+
+                    all_info[idx]["carla_actor_id"].append(vm.vehicle.id)
+                    all_info[idx]["platoon_id"].append(
+                        platoon_manager.pmid if platoon_manager else '')
+                    all_info[idx]["platoon_index"].append(
+                        platoon_index if platoon_index is not None else '')
+                    all_info[idx]["front_actor_id"].append(
+                        front_vm.vehicle.id if front_vm else '')
+                    all_info[idx]["front_status"].append(
+                        front_vm.v2x_manager.get_platoon_status().name
+                        if front_vm else '')
+                    all_info[idx]["x"].append(loc.x)
+                    all_info[idx]["y"].append(loc.y)
+                    all_info[idx]["time"].append(round(count, 3))
+                    all_info[idx]["lane_id"].append(wpt.lane_id)
+                    all_info[idx]["road_id"].append(wpt.road_id)
+                    all_info[idx]["spd"].append(actual_speed)
+                    all_info[idx]["tgt_spd"].append(vm.target_speed / 3.6)
+                    all_info[idx]["brake"].append(current_control.brake)
+                    all_info[idx]["fsm"].append(
+                        vm.v2x_manager.platooning_plugin.status.name)
+                    all_info[idx]["status"].append(
+                        vm.v2x_manager.platooning_plugin.status)
+                    all_info[idx]["lane_choice"].append(vm.lane_choice)
+                    all_info[idx]["used_lane_id"].append(vm.used_lane_id)
+                    all_info[idx]["left_block"].append(vm.left_block)
+                    all_info[idx]["right_block"].append(vm.right_block)
+                    all_info[idx]["informed"].append(vm.informed)
+                    all_info[idx]["debug_reason"].append(vm.debug_reason)
+                    all_info[idx]["debug_dece_needed"].append(
+                        vm.debug_dece_needed)
+                    all_info[idx]["debug_status_before"].append(
+                        vm.debug_status_before)
+                    all_info[idx]["debug_status_after"].append(
+                        vm.debug_status_after)
+                    all_info[idx]["debug_front_actor_id"].append(
+                        vm.debug_front_actor_id)
+                    all_info[idx]["debug_front_status"].append(
+                        vm.debug_front_status)
+                    all_info[idx]["debug_selected_lane_id"].append(
+                        vm.debug_selected_lane_id)
+                    all_info[idx]["debug_finish_ref_lane"].append(
+                        vm.debug_finish_ref_lane)
+                    all_info[idx]["debug_ego_lane_id"].append(
+                        vm.debug_ego_lane_id)
+                    all_info[idx]["debug_ego_yaw"].append(vm.debug_ego_yaw)
+                    all_info[idx]["debug_lane_change_time"].append(
+                        vm.debug_lane_change_time)
+                    all_info[idx]["debug_waiting_order_hold"].append(
+                        vm.debug_waiting_order_hold)
+                    all_info[idx]["debug_selected_front_actor_id"].append(
+                        vm.debug_selected_front_actor_id)
+                    all_info[idx]["debug_selected_front_speed"].append(
+                        vm.debug_selected_front_speed)
+                    all_info[idx]["debug_selected_front_gap"].append(
+                        vm.debug_selected_front_gap)
+                    all_info[idx]["debug_selected_front_lane_id"].append(
+                        vm.debug_selected_front_lane_id)
+                    all_info[idx]["debug_selected_front_is_platoon"].append(
+                        vm.debug_selected_front_is_platoon)
+                    all_info[idx]["debug_selected_front_source"].append(
+                        vm.debug_selected_front_source)
+                    all_info[idx]["debug_selected_front_exclude_platoon"].append(
+                        vm.debug_selected_front_exclude_platoon)
+                    all_info[idx]["debug_hazard_actor_id"].append(
+                        vm.debug_hazard_actor_id)
+                    all_info[idx]["debug_hazard_speed"].append(
+                        vm.debug_hazard_speed)
+                    all_info[idx]["debug_hazard_gap"].append(
+                        vm.debug_hazard_gap)
+                    all_info[idx]["debug_hazard_lane_id"].append(
+                        vm.debug_hazard_lane_id)
+                    all_info[idx]["debug_hazard_is_platoon"].append(
+                        vm.debug_hazard_is_platoon)
+                    all_info[idx]["debug_hazard_source"].append(
+                        vm.debug_hazard_source)
+                    all_info[idx]["debug_emergency_branch"].append(
+                        vm.debug_emergency_branch)
+                    all_info[idx]["debug_emergency_obstacle_x"].append(
+                        vm.debug_emergency_obstacle_x)
+                    all_info[idx]["debug_emergency_obstacle_y"].append(
+                        vm.debug_emergency_obstacle_y)
+                    all_info[idx]["debug_emergency_obstacle_speed"].append(
+                        vm.debug_emergency_obstacle_speed)
+                    all_info[idx]["debug_emergency_expected_dis"].append(
+                        vm.debug_emergency_expected_dis)
+                    all_info[idx]["debug_emergency_acc_raw"].append(
+                        vm.debug_emergency_acc_raw)
+                    all_info[idx]["debug_emergency_acc_final"].append(
+                        vm.debug_emergency_acc_final)
+                    all_info[idx]["debug_emergency_next_speed"].append(
+                        vm.debug_emergency_next_speed)
+                    all_info[idx]["debug_dynamic_hazard_source"].append(
+                        vm.debug_dynamic_hazard_source)
+                    all_info[idx]["debug_dynamic_hazard_x"].append(
+                        vm.debug_dynamic_hazard_x)
+                    all_info[idx]["debug_dynamic_hazard_gap"].append(
+                        vm.debug_dynamic_hazard_gap)
+                    all_info[idx]["debug_dynamic_dece_needed"].append(
+                        vm.debug_dynamic_dece_needed)
+                    all_info[idx]["debug_gfs_event_id"].append(
+                        vm.debug_gfs_event_id)
+                    all_info[idx]["debug_gfs_event_active"].append(
+                        vm.debug_gfs_event_active)
+                    all_info[idx]["debug_gfs_threshold"].append(
+                        vm.debug_gfs_threshold)
+                    all_info[idx]["debug_gfs_normalized_output"].append(
+                        vm.debug_gfs_normalized_output)
+                    all_info[idx]["debug_gfs_trigger_ttc"].append(
+                        vm.debug_gfs_trigger_ttc)
+                    all_info[idx]["debug_gfs_event_source"].append(
+                        vm.debug_gfs_event_source)
+                    all_info[idx]["debug_gfs_r_lon"].append(
+                        vm.debug_gfs_r_lon)
+                    all_info[idx]["debug_gfs_h_risk"].append(
+                        vm.debug_gfs_h_risk)
+                    all_info[idx]["debug_gfs_c_lon"].append(
+                        vm.debug_gfs_c_lon)
+                    all_info[idx]["debug_gfs_c_space"].append(
+                        vm.debug_gfs_c_space)
+                    all_info[idx]["debug_gfs_g_cap"].append(
+                        vm.debug_gfs_g_cap)
+                    all_info[idx]["debug_gfs_rule_set_id"].append(
+                        vm.debug_gfs_rule_set_id)
+                    all_info[idx]["debug_gfs_rule_activations_json"].append(
+                        vm.debug_gfs_rule_activations_json)
+                    all_info[idx]["debug_gfs_rule_contributions_json"].append(
+                        vm.debug_gfs_rule_contributions_json)
+                    all_info[idx]["debug_gfs_cost_active"].append(
+                        vm.debug_gfs_cost_active)
+                    all_info[idx]["debug_gfs_single_start_time"].append(
+                        vm.debug_gfs_single_start_time)
             count += 1*dt
             # if count == 29:
             #     df = pd.DataFrame(all_info)

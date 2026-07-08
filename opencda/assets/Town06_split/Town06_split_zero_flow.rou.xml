@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--Scenario: platoon_split_town06_cosim zero-flow template.
+    Contains only the emergency stop vehicle; no HDV background flows.-->
+<routes>
+    <vType id="vType_0" minGap="2.00" speedFactor="normc(1.00,0.00)" vClass="passenger" carFollowModel="IDMM" tau="0.4" maxSpeed="25" />
+    <vType id="DEFAULT_VEHTYPE" minGap="2.50" tau="1.0" color="255,255,255" Class="passenger" accel="0.5"
+          changeLaneProb="0.0" lcLaneDiscipline="1000" lcKeepRight="0"
+          lcStrategic="-1" lcSpeedGain="0" lcCooperative="-1" maxSpeed="25" />
+
+    <vType id="stop_type" decel="9" minGap="2.00" maxSpeed="25" tau="0.6"/>
+    <route id="stop_route" edges="-37.0.00 -38.0.00"/>
+    <vehicle id="stop_v" type="stop_type" route="stop_route" depart="0"
+             departPos="0" departLane="3" departSpeed="20"
+             arrivalLane="3" color="255,0,0">
+        <stop lane="-38.0.00_3" endPos="10" until="30"/>
+    </vehicle>
+</routes>

@@ -4,8 +4,6 @@
 # Author: Runsheng Xu <rxx3386@ucla.edu>
 # License: TDG-Attribution-NonCommercial-NoDistrib
 import math
-from math import sin, cos
-from scipy import spatial
 
 import carla
 import numpy as np
@@ -35,6 +33,7 @@ class CollisionChecker:
                                 0,
                                 1.0] \
             if circle_offsets is None else circle_offsets
+        self._circle_offsets_array = np.array(self._circle_offsets)
         self._circle_radius = circle_radius
 
     def is_in_range(
@@ -157,20 +156,18 @@ class CollisionChecker:
         sp = Spline2D(x, y)
         s = np.arange(sp.s[0], sp.s[-1], ds)
 
-        debug_tmp = []
-
         # calculate interpolation points
-        rx, ry, ryaw = [], [], []
-        for i_s in s:
-            ix, iy = sp.calc_position(i_s)
-            rx.append(ix)
-            ry.append(iy)
-            ryaw.append(sp.calc_yaw(i_s))
-            debug_tmp.append(carla.Transform(carla.Location(ix, iy, 0)))
+        rx_array, ry_array, ryaw_array, _ = sp.calc_many(s)
+        rx = rx_array.tolist()
+        ry = ry_array.tolist()
+        ryaw = ryaw_array.tolist()
 
         # draw yellow line for overtaking, white line for lane change
         # draw_trajetory_points(
-        #     world, debug_tmp, color=carla.Color(
+        #     world,
+        #     [carla.Transform(carla.Location(ix, iy, 0))
+        #      for ix, iy in zip(rx, ry)],
+        #     color=carla.Color(
         #         255, 255, 0) if overtake else carla.Color(
         #         255, 255, 255), size=0.05, lt=0.2)
 
@@ -184,7 +181,11 @@ class CollisionChecker:
             obstacle_vehicle,
             speed,
             carla_map,
-            adjacent_check=False):
+            adjacent_check=False,
+            obstacle_vehicle_loc=None,
+            obstacle_vehicle_yaw=None,
+            obstacle_bounding_box=None,
+            path_collision_cache=None):
         """
         Use circled collision check to see whether potential hazard on
         the forwarding path.
@@ -203,61 +204,82 @@ class CollisionChecker:
              current range is collision free.
         """
         collision_free = True
-        # detect x second ahead. in case the speed is very slow,
-        # there is some minimum threshold for the check distance
+        if path_collision_cache is None:
+            path_collision_cache = self.build_path_collision_cache(
+                path_x, path_y, path_yaw, speed, adjacent_check)
+        if path_collision_cache is None:
+            return collision_free
+
+        obstacle_vehicle_loc = obstacle_vehicle_loc \
+            if obstacle_vehicle_loc is not None else \
+            obstacle_vehicle.get_location()
+        if obstacle_vehicle_yaw is None:
+            obstacle_vehicle_yaw = \
+                carla_map.get_waypoint(
+                    obstacle_vehicle_loc).transform.rotation.yaw
+        bounding_box = obstacle_bounding_box \
+            if obstacle_bounding_box is not None else \
+            obstacle_vehicle.bounding_box
+
+        corrected_extent_x = bounding_box.extent.x * \
+            math.cos(math.radians(obstacle_vehicle_yaw))
+        corrected_extent_y = bounding_box.extent.y * \
+            math.sin(math.radians(obstacle_vehicle_yaw))
+
+        obstacle_vehicle_bbx_array = \
+            np.array([[obstacle_vehicle_loc.x - corrected_extent_x,
+                       obstacle_vehicle_loc.y - corrected_extent_y],
+                      [obstacle_vehicle_loc.x - corrected_extent_x,
+                       obstacle_vehicle_loc.y + corrected_extent_y],
+                      [obstacle_vehicle_loc.x,
+                       obstacle_vehicle_loc.y],
+                      [obstacle_vehicle_loc.x + corrected_extent_x,
+                       obstacle_vehicle_loc.y - corrected_extent_y],
+                      [obstacle_vehicle_loc.x + corrected_extent_x,
+                       obstacle_vehicle_loc.y + corrected_extent_y]])
+        circle_locations, circle_min, circle_max = path_collision_cache
+        obstacle_min = obstacle_vehicle_bbx_array.min(axis=0)
+        obstacle_max = obstacle_vehicle_bbx_array.max(axis=0)
+        if obstacle_max[0] < circle_min[0] or \
+                obstacle_min[0] > circle_max[0] or \
+                obstacle_max[1] < circle_min[1] or \
+                obstacle_min[1] > circle_max[1]:
+            return collision_free
+
+        # compute whether the distance between the vehicle corners and
+        # trajectory circles is within the collision radius.
+        deltas = obstacle_vehicle_bbx_array[:, None, :] - \
+            circle_locations[None, :, :]
+        collision_dists_sq = np.einsum('ijk,ijk->ij', deltas, deltas)
+        collision_free = collision_free and not np.any(
+            collision_dists_sq < self._circle_radius ** 2)
+
+        return collision_free
+
+    def build_path_collision_cache(
+            self, path_x, path_y, path_yaw, speed, adjacent_check=False):
+        """
+        Precompute trajectory collision circles shared by all obstacles.
+        """
         distance_check = min(max(int(self.time_ahead * speed / 0.1), 90),
                              len(path_x)) \
             if not adjacent_check else len(path_x)
+        sample_indices = np.arange(0, distance_check, 10, dtype=int)
+        if sample_indices.size == 0:
+            return None
 
-        obstacle_vehicle_loc = obstacle_vehicle.get_location()
-        obstacle_vehicle_yaw = \
-            carla_map.get_waypoint(obstacle_vehicle_loc).transform.rotation.yaw
+        path_x_sample = np.asarray(path_x)[sample_indices]
+        path_y_sample = np.asarray(path_y)[sample_indices]
+        path_yaw_sample = np.asarray(path_yaw)[sample_indices]
+        cos_yaw = np.cos(path_yaw_sample)
+        sin_yaw = np.sin(path_yaw_sample)
 
-        # every step is 0.1m, so we check every 10 points
-        for i in range(0, distance_check, 10):
-            ptx, pty, yaw = path_x[i], path_y[i], path_yaw[i]
-
-            circle_locations = np.zeros((len(self._circle_offsets), 2))
-            circle_offsets = np.array(self._circle_offsets)
-            circle_locations[:, 0] = ptx + circle_offsets * cos(yaw)
-            circle_locations[:, 1] = pty + circle_offsets * sin(yaw)
-
-            # calculate bbx coords under world coordinate system
-            corrected_extent_x = obstacle_vehicle.bounding_box.extent.x * \
-                                 math.cos(math.radians(obstacle_vehicle_yaw))
-            corrected_extent_y = obstacle_vehicle.bounding_box.extent.y * \
-                                 math.sin(math.radians(obstacle_vehicle_yaw))
-
-            # we need compute the four corner of the bbx
-            obstacle_vehicle_bbx_array = \
-                np.array([[obstacle_vehicle_loc.x -
-                           corrected_extent_x,
-                           obstacle_vehicle_loc.y -
-                           corrected_extent_y],
-                          [obstacle_vehicle_loc.x -
-                           corrected_extent_x,
-                           obstacle_vehicle_loc.y +
-                           corrected_extent_y],
-                          [obstacle_vehicle_loc.x,
-                           obstacle_vehicle_loc.y],
-                          [obstacle_vehicle_loc.x +
-                           corrected_extent_x,
-                           obstacle_vehicle_loc.y -
-                           corrected_extent_y],
-                          [obstacle_vehicle_loc.x +
-                           corrected_extent_x,
-                           obstacle_vehicle_loc.y +
-                           corrected_extent_y]])
-
-            # compute whether the distance between the four corners of the
-            # vehicle to the trajectory point
-            collision_dists = spatial.distance.cdist(
-                obstacle_vehicle_bbx_array, circle_locations)
-
-            collision_dists = np.subtract(collision_dists, self._circle_radius)
-            collision_free = collision_free and not np.any(collision_dists < 0)
-
-            if not collision_free:
-                break
-
-        return collision_free
+        circle_x = path_x_sample[:, None] + \
+            cos_yaw[:, None] * self._circle_offsets_array[None, :]
+        circle_y = path_y_sample[:, None] + \
+            sin_yaw[:, None] * self._circle_offsets_array[None, :]
+        circle_locations = np.column_stack(
+            (circle_x.reshape(-1), circle_y.reshape(-1)))
+        circle_min = circle_locations.min(axis=0) - self._circle_radius
+        circle_max = circle_locations.max(axis=0) + self._circle_radius
+        return circle_locations, circle_min, circle_max

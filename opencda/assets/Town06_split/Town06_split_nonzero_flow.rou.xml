@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--Scenario: platoon_split_town06_cosim nonzero-flow template.
+    Flow volumes and flow_0_l2 departPos are overwritten per case.-->
+<routes>
+    <vType id="vType_0" minGap="2.00" speedFactor="normc(1.00,0.00)" vClass="passenger" carFollowModel="IDMM" tau="0.4" maxSpeed="25" />
+    <vType id="DEFAULT_VEHTYPE" minGap="2.50" tau="1.0" color="255,255,255" Class="passenger" accel="0.5"
+          changeLaneProb="0.0" lcLaneDiscipline="1000" lcKeepRight="0"
+          lcStrategic="-1" lcSpeedGain="0" lcCooperative="-1" maxSpeed="25" />
+
+    <flow id="flow_0_l2" begin="0.00" departLane="2" departSpeed="15" departPos="20"
+          from="-35.0.00" to="5.0.00" end="4800.00" vehsPerHour="1500.00" type="DEFAULT_VEHTYPE"/>
+    <flow id="flow_0_l4" begin="0.00" departLane="4" departSpeed="15" departPos="random"
+          from="-35.0.00" to="5.0.00" end="4800.00" vehsPerHour="1500.00" type="DEFAULT_VEHTYPE"/>
+    <flow id="flow_0_l5" begin="0.00" departLane="5" departSpeed="15" departPos="random"
+          from="-35.0.00" to="5.0.00" end="4800.00" vehsPerHour="1500.00" type="DEFAULT_VEHTYPE"/>
+    <flow id="flow_0_l6" begin="0.00" departLane="6" departSpeed="15" departPos="random"
+          from="-35.0.00" to="5.0.00" end="4800.00" vehsPerHour="1500.00" type="DEFAULT_VEHTYPE"/>
+    <flow id="flow_1" begin="0.00" departLane="2" departSpeed="10" departPos="random"
+          from="-32.0.00" to="5.0.00" end="4800.00" vehsPerHour="1500.00" type="DEFAULT_VEHTYPE"/>
+
+    <vType id="stop_type" decel="9" minGap="2.00" maxSpeed="25" tau="0.6"/>
+    <route id="stop_route" edges="-37.0.00 -38.0.00"/>
+    <vehicle id="stop_v" type="stop_type" route="stop_route" depart="0"
+             departPos="0" departLane="3" departSpeed="20"
+             arrivalLane="3" color="255,0,0">
+        <stop lane="-38.0.00_3" endPos="10" until="30"/>
+    </vehicle>
+    <flow id="flow_0_l3" begin="30.00" departLane="3" departSpeed="15" departPos="random"
+          from="-35.0.00" to="5.0.00" end="4800.00" vehsPerHour="1500.00" type="DEFAULT_VEHTYPE"/>
+</routes>

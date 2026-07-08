@@ -7,8 +7,6 @@ and processing by utilizing open3d.
 # Author: CARLA Team, Runsheng Xu <rxx3386@ucla.edu>
 # License: TDG-Attribution-NonCommercial-NoDistrib
 
-import time
-
 import open3d as o3d
 import numpy as np
 
@@ -22,6 +20,7 @@ from opencda.core.sensing.perception.static_obstacle import StaticObstacle
 
 VIRIDIS = np.array(cm.get_cmap('plasma').colors)
 VID_RANGE = np.linspace(0.0, 1.0, VIRIDIS.shape[0])
+INTENSITY_LOG_DENOM = np.log(np.exp(-0.004 * 100))
 LABEL_COLORS = np.array([
     (255, 255, 255),  # None
     (70, 70, 70),  # Building
@@ -65,17 +64,17 @@ def o3d_pointcloud_encode(raw_data, point_cloud):
 
     # Isolate the intensity and compute a color for it
     intensity = raw_data[:, -1]
-    intensity_col = 1.0 - np.log(intensity) / np.log(np.exp(-0.004 * 100))
-    int_color = np.c_[
-        np.interp(intensity_col, VID_RANGE, VIRIDIS[:, 0]),
-        np.interp(intensity_col, VID_RANGE, VIRIDIS[:, 1]),
-        np.interp(intensity_col, VID_RANGE, VIRIDIS[:, 2])]
+    intensity_col = 1.0 - np.log(intensity) / INTENSITY_LOG_DENOM
+    int_color = np.empty((raw_data.shape[0], 3))
+    int_color[:, 0] = np.interp(intensity_col, VID_RANGE, VIRIDIS[:, 0])
+    int_color[:, 1] = np.interp(intensity_col, VID_RANGE, VIRIDIS[:, 1])
+    int_color[:, 2] = np.interp(intensity_col, VID_RANGE, VIRIDIS[:, 2])
 
     # Isolate the 3D data
-    points = np.array(raw_data[:, :-1], copy=True)
+    points = raw_data[:, :3].copy()
     # We're negating the y to correclty visualize a world that matches
     # what we see in Unreal since Open3D uses a right-handed coordinate system
-    points[:, :1] = -points[:, :1]
+    points[:, 0] = -points[:, 0]
 
     point_cloud.points = o3d.utility.Vector3dVector(points)
     point_cloud.colors = o3d.utility.Vector3dVector(int_color)
@@ -147,8 +146,6 @@ def o3d_visualizer_show(vis, count, point_cloud, objects):
 
     vis.poll_events()
     vis.update_renderer()
-    # # This can fix Open3D jittering issues:
-    time.sleep(0.001)
 
     for key, object_list in objects.items():
         if key != 'vehicles':

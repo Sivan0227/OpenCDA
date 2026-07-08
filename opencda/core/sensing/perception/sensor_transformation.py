@@ -179,6 +179,13 @@ def world_to_sensor(cords, sensor_transform):
     return sensor_cords
 
 
+def world_to_sensor_with_matrix(cords, world_sensor_matrix):
+    """
+    Transform world coordinates with a precomputed world-to-sensor matrix.
+    """
+    return np.dot(world_sensor_matrix, cords)
+
+
 def sensor_to_world(cords, sensor_transform):
     """
     Project coordinates in sensor to world reference.
@@ -320,6 +327,29 @@ def get_2d_bb(vehicle, sensor, senosr_transform):
     p3d_bb = get_bounding_box(vehicle, sensor, senosr_transform)
     p2d_bb = p3d_to_p2d_bb(p3d_bb)
     return p2d_bb
+
+
+def get_2d_bb_with_matrices(vehicle, camera_k_matrix, world_sensor_matrix):
+    """
+    Summarize 2D bounding box creation with precomputed camera matrices.
+    """
+    bb_cords = create_bb_points(vehicle)
+    bb_transform = Transform(vehicle.bounding_box.location)
+    bb_vehicle_matrix = x_to_world_transformation(bb_transform)
+    vehicle_world_matrix = x_to_world_transformation(vehicle.get_transform())
+    bb_world_matrix = np.dot(vehicle_world_matrix, bb_vehicle_matrix)
+    world_cords = np.dot(bb_world_matrix, np.transpose(bb_cords))
+    cords_x_y_z = world_to_sensor_with_matrix(
+        world_cords, world_sensor_matrix)[:3, :]
+    cords_y_minus_z_x = np.concatenate([cords_x_y_z[1, :].reshape(1, 8),
+                                        -cords_x_y_z[2, :].reshape(1, 8),
+                                        cords_x_y_z[0, :].reshape(1, 8)])
+    bbox = np.transpose(np.dot(camera_k_matrix, cords_y_minus_z_x))
+    new_x = (bbox[:, 0] / bbox[:, 2]).reshape(8, 1)
+    new_y = (bbox[:, 1] / bbox[:, 2]).reshape(8, 1)
+    new_z = bbox[:, 2].reshape(8, 1)
+    camera_bbox = np.concatenate([new_x, new_y, new_z], axis=1)
+    return p3d_to_p2d_bb(camera_bbox)
 
 
 def project_lidar_to_camera(lidar, camera, point_cloud, rgb_image):

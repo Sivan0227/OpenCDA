@@ -90,6 +90,7 @@ class LocalPlanner(object):
     # (e.g. within 80% of total distance)
 
     def __init__(self, agent, carla_map, config_yaml):
+        self._agent = agent
         self._vehicle = agent.vehicle
         self._map = carla_map
 
@@ -126,6 +127,15 @@ class LocalPlanner(object):
         self.debug = config_yaml['debug']
         self.debug_trajectory = config_yaml['debug_trajectory']
         self.max_dece = config_yaml.get('max_dece', 4.8)  # max deceleration in m/s²
+
+    def _perf_start(self):
+        if hasattr(self._agent, "_perf_start"):
+            return self._agent._perf_start()
+        return 0.0
+
+    def _perf_add_elapsed(self, key, start):
+        if hasattr(self._agent, "_perf_add_elapsed"):
+            self._agent._perf_add_elapsed(key, start)
 
     def set_global_plan(self, current_plan, clean=False):
         """
@@ -215,6 +225,23 @@ class LocalPlanner(object):
         """
         return self._history_buffer
 
+    def _ensure_waypoint_buffer(self, current_wpt):
+        """
+        Re-seed the local waypoint buffer if filtering emptied it.
+        """
+
+        while len(self._waypoint_buffer) < self.waypoint_update_freq and \
+                self.waypoints_queue:
+            self._waypoint_buffer.append(self.waypoints_queue.popleft())
+
+        probe = current_wpt
+        while len(self._waypoint_buffer) < 2:
+            next_wpts = probe.next(max(float(self._min_distance), 1.0))
+            if not next_wpts:
+                break
+            probe = next_wpts[0]
+            self._waypoint_buffer.append((probe, RoadOption.LANEFOLLOW))
+
     def generate_path(self):
         """
         Generate the smooth path using cubic spline.
@@ -240,18 +267,27 @@ class LocalPlanner(object):
         y = []
 
         # pop out the waypoints that may damage driving performance
+        trace_start = self._perf_start()
         self.buffer_filter()
+        self._perf_add_elapsed('local_path_buffer_filter_ms', trace_start)
 
         # [m] distance of each interpolated points
         ds = 0.1
 
+        trace_start = self._perf_start()
         # retrieve current location, yaw angle
         current_location = self._ego_pos.location
         current_yaw = self._ego_pos.rotation.yaw
 
         # retrieve the corresponding waypoint of the current location
-        current_wpt = self._map.get_waypoint(current_location).next(1)[0]
+        if hasattr(self._agent, "get_ego_next_waypoints"):
+            current_wpt = self._agent.get_ego_next_waypoints(1)[0]
+        else:
+            current_wpt = self._map.get_waypoint(current_location).next(1)[0]
         current_wpt_loc = current_wpt.transform.location
+        self._ensure_waypoint_buffer(current_wpt)
+        if not self._waypoint_buffer:
+            return [], [], [], []
 
         # retrieve the future and past waypoint to check whether a lane change
         # is gonna operated
@@ -281,7 +317,9 @@ class LocalPlanner(object):
                 future_wpt.lane_id != current_wpt.lane_id or
                 previous_wpt.lane_id != future_wpt.lane_id)
         self.potential_curved_road = self.lane_id_change or self.lane_lateral_change
+        self._perf_add_elapsed('local_path_setup_ms', trace_start)
 
+        trace_start = self._perf_start()
         _, angle = cal_distance_angle(
             self._waypoint_buffer[0][0].transform.location,
             current_location,
@@ -326,8 +364,10 @@ class LocalPlanner(object):
             else:
                 x.append(current_location.x)
                 y.append(current_location.y)
+        self._perf_add_elapsed('local_path_history_nodes_ms', trace_start)
 
         # used to filter the waypoints that are too close
+        trace_start = self._perf_start()
         index = max(0, index - 1) if self.potential_curved_road else index
         prev_x = x[index]
         prev_y = y[index]
@@ -341,6 +381,7 @@ class LocalPlanner(object):
 
             x.append(cur_x)
             y.append(cur_y)
+        self._perf_add_elapsed('local_path_waypoint_nodes_ms', trace_start)
 
         # calculate interpolation points
         rx, ry, ryaw, rk = [], [], [], []
@@ -349,8 +390,11 @@ class LocalPlanner(object):
         if len(x) < 2 or len(y) < 2:
             return rx, ry, rk, ryaw
 
+        trace_start = self._perf_start()
         sp = Spline2D(x, y)
+        self._perf_add_elapsed('local_path_spline_init_ms', trace_start)
 
+        trace_start = self._perf_start()
         diff_x = current_location.x - sp.sx.y[0]
         diff_y = current_location.y - sp.sy.y[0]
         diff_s = np.hypot(diff_x, diff_y)
@@ -358,22 +402,31 @@ class LocalPlanner(object):
         # we only need the interpolation points after current position
         s = np.arange(diff_s, sp.s[-1], ds)
 
-        self._long_plan_debug = []
-        # print("--------------------------->")
-        # we only need the interpolation points until next waypoint
-        for (i, i_s) in enumerate(s):
-            ix, iy = sp.calc_position(i_s)
-            if abs(ix - x[index]) <= ds and abs(iy - y[index]) <= ds:
-                continue
-            if i <= len(s) // 2:
+        rx_values, ry_values, ryaw_values, rk_values = sp.calc_many(s)
+        rk_values = np.clip(rk_values, -0.2, 0.2)
+        self._perf_add_elapsed('local_path_spline_calc_ms', trace_start)
+
+        trace_start = self._perf_start()
+        keep_mask = ~(
+            (np.abs(rx_values - x[index]) <= ds) &
+            (np.abs(ry_values - y[index]) <= ds))
+
+        if self.debug_trajectory:
+            self._long_plan_debug = []
+            debug_mask = keep_mask & (np.arange(len(s)) <= len(s) // 2)
+            for ix, iy in zip(rx_values[debug_mask], ry_values[debug_mask]):
                 self._long_plan_debug.append(
                     carla.Transform(carla.Location(ix, iy, 0)))
-            rx.append(ix)
-            ry.append(iy)
-            rk.append(max(min(sp.calc_curvature(i_s), 0.2), -0.2))
-            ryaw.append(sp.calc_yaw(i_s))
+        else:
+            self._long_plan_debug = []
 
-        return rx, ry, rk, ryaw
+        result = (
+            rx_values[keep_mask].tolist(),
+            ry_values[keep_mask].tolist(),
+            rk_values[keep_mask].tolist(),
+            ryaw_values[keep_mask].tolist())
+        self._perf_add_elapsed('local_path_mask_tolist_ms', trace_start)
+        return result
 
     def generate_trajectory(self, rx, ry, rk):
         """

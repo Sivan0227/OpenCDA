@@ -12,9 +12,13 @@ PID Control Class
 from collections import deque
 
 import math
+import os
 import numpy as np
 
 import carla
+
+RUNTIME_DEBUG = os.environ.get(
+    "OPENCDA_RUNTIME_DEBUG", "").lower() in {"1", "true", "yes", "on"}
 
 
 class Controller:
@@ -280,21 +284,23 @@ class Controller:
                 control.brake = self._limited_brake(
                     min(requested_brake, self.max_brake))
             control.hand_brake = False
-            print(
-                f"[PID] spd={self.current_speed:.2f} raw_target={raw_target_speed:.2f} "
-                f"clamped_target={target_speed:.2f} zero_target=True "
-                f"brake={control.brake:.3f} throttle={control.throttle:.3f}")
+            if RUNTIME_DEBUG:
+                print(
+                    f"[PID] spd={self.current_speed:.2f} raw_target={raw_target_speed:.2f} "
+                    f"clamped_target={target_speed:.2f} zero_target=True "
+                    f"brake={control.brake:.3f} throttle={control.throttle:.3f}")
             return control
 
         acceleration = self.lon_run_step(target_speed)
         current_steering = 0.0 if waypoint is None else \
             self.lat_run_step(waypoint)
         self._apply_longitudinal_control(control, acceleration)
-        print(
-            f"[PID] spd={self.current_speed:.2f} raw_target={raw_target_speed:.2f} "
-            f"clamped_target={target_speed:.2f} zero_target=False "
-            f"accel_cmd={acceleration:.3f} brake={control.brake:.3f} "
-            f"throttle={control.throttle:.3f}")
+        if RUNTIME_DEBUG:
+            print(
+                f"[PID] spd={self.current_speed:.2f} raw_target={raw_target_speed:.2f} "
+                f"clamped_target={target_speed:.2f} zero_target=False "
+                f"accel_cmd={acceleration:.3f} brake={control.brake:.3f} "
+                f"throttle={control.throttle:.3f}")
         # print("break----->",)
         # print(self.current_speed,"acc =",acceleration,"break=",control.brake)
         # Steering regulation: changes cannot happen abruptly, can't steer too

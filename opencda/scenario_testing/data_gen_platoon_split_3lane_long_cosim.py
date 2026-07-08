@@ -129,16 +129,21 @@ def run_scenario(opt, scenario_params):
     # #     )    
 
     # for traning_idx,label_tpl in enumerate(training_data_label):
-    with open('C:\\Users\\pc\\code_project\\OpenCDA\\data_collect_info.json', 'r') as json_file:
+    current_path = os.path.dirname(os.path.realpath(__file__))
+    info_path = os.path.abspath(
+        os.path.join(current_path, '../../data_collect_info.json'))
+    with open(info_path, 'r') as json_file:
         info = json.load(json_file)
     traning_idx = info['current_idx']
     label_tpl = info['label_name']
+    gfs_params = info.get('gfs_params', {}) or {}
+    output_tag = info.get('output_tag') or str(label_tpl)[1:-1]
     supported = '.json'
-    current_path = os.path.dirname(os.path.realpath(__file__))
 
     data_save_path = os.path.abspath(
         os.path.join(current_path, '../../../opencda_data/raw_data_multi_param')
     )
+    os.makedirs(data_save_path, exist_ok=True)
     # data_files = []
     # for i in os.listdir(data_save_path):
     #     if os.path.splitext(i)[-1] == supported:
@@ -148,20 +153,20 @@ def run_scenario(opt, scenario_params):
             if os.path.splitext(i)[-1] == supported]
     # data_save_path = '../../raw_data_multi_param'   
     
-    data_save_path = os.path.join(data_save_path,str(label_tpl)[1:-1]) + supported
+    data_save_path = os.path.join(data_save_path, output_tag) + supported
 
     if data_save_path in data_files:
         sys.exit(0)
         # continue
 
     data_pic_save_path =  os.path.join(
-        current_path, '../../../opencda_data/raw_data_pic',str(label_tpl)[1:-1]
+        current_path, '../../../opencda_data/raw_data_pic', output_tag
         )
     # data_pic_save_path =  os.path.join(
     #     '../../raw_data_pic',str(label_tpl)
     #     )
     if not os.path.exists(data_pic_save_path):
-        os.mkdir(data_pic_save_path)
+        os.makedirs(data_pic_save_path, exist_ok=True)
 
     sumo_cfg_name = os.path.join(
         current_path,"../assets/data_gen_3lane_free_long/data_gen_3lane_free_long.rou.xml"
@@ -202,6 +207,56 @@ def run_scenario(opt, scenario_params):
     scenario_params['platoon_base']['ttc_threshold'] = label_tpl[1]
     scenario_params['platoon_base']['accept_dece'] = label_tpl[2]
     scenario_params['platoon_base']['emgc_lc_time'] = label_tpl[6]
+    scenario_params['sim_duration'] = info.get(
+        'sim_duration', scenario_params.get('sim_duration', 30))
+    scenario_params['sumo']['gui'] = bool(info.get('force_sumo_gui', False))
+    strategy_overrides = info.get('strategy_overrides', {}) or {}
+    for key in [
+            'accept_dece',
+            'dec_algo',
+            'gfs_enabled',
+            'force_no_lane_change',
+            'force_full_dissolution',
+            'gfs_output_min',
+            'gfs_output_max',
+            'gfs_event_duration',
+            'gfs_gap_eta',
+            'gfs_dynamic_rolling_enabled',
+            'gfs_roll_period',
+            'gfs_initial_threshold_override',
+            'fsm_dynamic_switch_enabled',
+            'fsm_dynamic_switch_cooldown',
+            'fsm_dynamic_decel_hysteresis',
+            'fsm_dynamic_abort_lane_change_enabled',
+            'fsm_lane_change_abort_offset',
+            'fsm_lane_change_commit_offset',
+            'fsm_waiting_direction_confirm_time',
+            'fsm_waiting_direction_switch_margin',
+            'fsm_committed_lc_replan_enabled',
+            'fsm_committed_lc_min_time',
+            'fsm_committed_lc_time_step',
+            'cacc_emergency_dece',
+            'centralized_collision_avoidance',
+    ]:
+        if key in strategy_overrides:
+            scenario_params['platoon_base'][key] = strategy_overrides[key]
+    if gfs_params:
+        policy_params = gfs_params.get('gfs_policy', gfs_params)
+        scenario_params['platoon_base']['gfs_policy'] = policy_params
+        if 'gfs_gap_eta' in gfs_params:
+            scenario_params['platoon_base']['gfs_gap_eta'] = \
+                gfs_params['gfs_gap_eta']
+        elif 'eta' in policy_params:
+            scenario_params['platoon_base']['gfs_gap_eta'] = \
+                policy_params['eta']
+        output_range = gfs_params.get(
+            'output_range', policy_params.get('output_range', {}))
+        if 'minimum' in output_range:
+            scenario_params['platoon_base']['gfs_output_min'] = \
+                output_range['minimum']
+        if 'maximum' in output_range:
+            scenario_params['platoon_base']['gfs_output_max'] = \
+                output_range['maximum']
     # 将更改后的 XML 数据写回到文件
     doc.write(sumo_cfg_name)
 
@@ -372,6 +427,22 @@ def run_scenario(opt, scenario_params):
                     veh_frame['lane']        = lane_id
                     veh_frame['left_block']  = vm.left_block
                     veh_frame['right_block'] = vm.right_block
+                    veh_frame['gfs_event_id'] = vm.debug_gfs_event_id
+                    veh_frame['gfs_active'] = vm.debug_gfs_event_active
+                    veh_frame['gfs_threshold'] = vm.debug_gfs_threshold
+                    veh_frame['gfs_output'] = vm.debug_gfs_normalized_output
+                    veh_frame['gfs_trigger_ttc'] = vm.debug_gfs_trigger_ttc
+                    veh_frame['gfs_r_lon'] = vm.debug_gfs_r_lon
+                    veh_frame['gfs_h_risk'] = vm.debug_gfs_h_risk
+                    veh_frame['gfs_c_lon'] = vm.debug_gfs_c_lon
+                    veh_frame['gfs_c_space'] = vm.debug_gfs_c_space
+                    veh_frame['gfs_g_cap'] = vm.debug_gfs_g_cap
+                    veh_frame['gfs_rule_set_id'] = vm.debug_gfs_rule_set_id
+                    veh_frame['gfs_rule_activations_json'] = \
+                        vm.debug_gfs_rule_activations_json
+                    veh_frame['gfs_rule_contributions_json'] = \
+                        vm.debug_gfs_rule_contributions_json
+                    veh_frame['gfs_cost_active'] = vm.debug_gfs_cost_active
 
                     if first and vm.v2x_manager.platooning_plugin.status not in [
                             FSM.EMERGENCY_LANE_CHANGING, FSM.LEADER_LANE_CHANGING, FSM.SINGLE]:
@@ -412,7 +483,8 @@ def run_scenario(opt, scenario_params):
                     _flush_buffer()
 
             count += 1
-            if count * dt == 100:
+            sim_duration = scenario_params.get("sim_duration", 30)
+            if sim_duration > 0 and count * dt >= sim_duration:
                 break
 
     finally:
@@ -439,7 +511,12 @@ def run_scenario(opt, scenario_params):
                 'time': [], 'x': [], 'y': [], 'spd': [], 'tgt_spd': [],
                 'brake': [], 'state': [], 'lane': [], 'left_block': [],
                 'right_block': [], 'lc_state': [], 'block_x': [],
-                'block_v': [], 'collision': []
+                'block_v': [], 'collision': [], 'gfs_event_id': [],
+                'gfs_active': [], 'gfs_threshold': [], 'gfs_output': [],
+                'gfs_trigger_ttc': [], 'gfs_r_lon': [], 'gfs_h_risk': [],
+                'gfs_c_space': [], 'gfs_g_cap': [],
+                'gfs_rule_set_id': [], 'gfs_rule_activations_json': [],
+                'gfs_rule_contributions_json': [], 'gfs_cost_active': []
             }
         with open(tmp_path, 'r', encoding='utf-8') as tmp_f:
             for line in tmp_f:
@@ -454,7 +531,15 @@ def run_scenario(opt, scenario_params):
                     for key in ('time', 'x', 'y', 'spd', 'tgt_spd',
                                 'brake', 'state', 'lane',
                                 'left_block', 'right_block', 'lc_state',
-                                'block_x', 'block_v', 'collision'):
+                                'block_x', 'block_v', 'collision',
+                                'gfs_event_id', 'gfs_active',
+                                'gfs_threshold', 'gfs_output',
+                                'gfs_trigger_ttc', 'gfs_r_lon',
+                                'gfs_h_risk', 'gfs_c_space',
+                                'gfs_g_cap', 'gfs_rule_set_id',
+                                'gfs_rule_activations_json',
+                                'gfs_rule_contributions_json',
+                                'gfs_cost_active'):
                         his_info_dict['vehs_info'][idx][key].append(vf.get(key))
 
         with open(data_save_path, 'w', encoding='utf-8') as f:

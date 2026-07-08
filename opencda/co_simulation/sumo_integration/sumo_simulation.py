@@ -100,7 +100,8 @@ class SumoActorClass(enum.Enum):
     CUSTOM2 = "custom2"
 
 
-SumoActor = collections.namedtuple('SumoActor', 'type_id vclass transform signals extent color')
+SumoActor = collections.namedtuple(
+    'SumoActor', 'type_id vclass transform signals extent color speed')
 
 # ==================================================================================================
 # -- sumo traffic lights ---------------------------------------------------------------------------
@@ -309,7 +310,8 @@ class SumoSimulation(object):
     """
     SumoSimulation is responsible for the management of the sumo simulation.
     """
-    def __init__(self, cfg_file, step_length, host=None, port=None, sumo_gui=False, client_order=1):
+    def __init__(self, cfg_file, step_length, host=None, port=None,
+                 sumo_gui=False, client_order=1, seed=None):
         if sumo_gui is True:
             sumo_binary = sumolib.checkBinary('sumo-gui')
         else:
@@ -320,11 +322,14 @@ class SumoSimulation(object):
             if sumo_gui is True:
                 logging.info('Remember to press the play button to start the simulation')
 
-            traci.start([sumo_binary,
+            command = [sumo_binary,
                 '--configuration-file', cfg_file,
                 '--step-length', str(step_length),
                 '--collision.check-junctions'
-            ])
+            ]
+            if seed not in (None, ""):
+                command.extend(['--seed', str(int(seed))])
+            traci.start(command)
 
         else:
             logging.info('Connection to sumo server. Host: %s Port: %s', host, port)
@@ -345,6 +350,7 @@ class SumoSimulation(object):
         self.spawned_actors = set()
         self.destroyed_actors = set()
         self._speed_mode_api_logged = False
+        self._fixed_control_mode_actors = set()
 
         # Traffic light manager.
         self.traffic_light_manager = SumoTLManager()
@@ -445,8 +451,10 @@ class SumoSimulation(object):
 
         signals = results[traci.constants.VAR_SIGNALS]
         extent = carla.Vector3D(length / 2.0, width / 2.0, height / 2.0)
+        speed = results[traci.constants.VAR_SPEED]
 
-        return SumoActor(type_id, vclass, transform, signals, extent, color)
+        return SumoActor(
+            type_id, vclass, transform, signals, extent, color, speed)
 
     def spawn_actor(self, type_id, color=None):
         """
@@ -460,8 +468,9 @@ class SumoSimulation(object):
         try:
             traci.vehicle.add(actor_id, 'carla_route', typeID=type_id)
             traci.vehicle.setSpeedMode(actor_id, 96)
-            traci.vehicle.setEmergencyDecel(actor_id, 4.8)
+            traci.vehicle.setEmergencyDecel(actor_id, 9)
             traci.vehicle.setLaneChangeMode(actor_id,0b000000000000)
+            self._fixed_control_mode_actors.add(actor_id)
             # self._log_speed_mode_debug(actor_id, 'spawn')
         except traci.exceptions.TraCIException as error:
             logging.error('Spawn sumo actor failed: %s', error)
@@ -475,11 +484,11 @@ class SumoSimulation(object):
 
         return actor_id
 
-    @staticmethod
-    def destroy_actor(actor_id):
+    def destroy_actor(self, actor_id):
         """
         Destroys the given actor.
         """
+        self._fixed_control_mode_actors.discard(actor_id)
         traci.vehicle.remove(actor_id)
 
     def get_traffic_light_state(self, landmark_id):
@@ -509,9 +518,11 @@ class SumoSimulation(object):
         yaw = transform.rotation.yaw
 
         traci.vehicle.moveToXY(vehicle_id, "", 0, loc_x, loc_y, angle=yaw, keepRoute=2)
-        traci.vehicle.setSpeedMode(vehicle_id, 96)
-        traci.vehicle.setEmergencyDecel(vehicle_id, 4.8)
-        traci.vehicle.setLaneChangeMode(vehicle_id,0b000000000000)
+        if vehicle_id not in self._fixed_control_mode_actors:
+            traci.vehicle.setSpeedMode(vehicle_id, 96)
+            traci.vehicle.setEmergencyDecel(vehicle_id, 9)
+            traci.vehicle.setLaneChangeMode(vehicle_id,0b000000000000)
+            self._fixed_control_mode_actors.add(vehicle_id)
         # self._log_speed_mode_debug(vehicle_id, 'sync')
         if signals is not None:
             traci.vehicle.setSignals(vehicle_id, signals)
@@ -543,4 +554,7 @@ class SumoSimulation(object):
         """
         Closes traci client.
         """
-        traci.close()
+        try:
+            traci.close(False)
+        except TypeError:
+            traci.close()

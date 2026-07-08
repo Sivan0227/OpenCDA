@@ -6,12 +6,12 @@ Localization module
 # License: TDG-Attribution-NonCommercial-NoDistrib
 
 import weakref
+import math
 from collections import deque
 
 import carla
 import numpy as np
 
-from opencda.core.common.misc import get_speed
 from opencda.core.sensing.localization.localization_debug_helper \
     import LocDebugHelper
 from opencda.core.sensing.localization.kalman_filter import KalmanFilter
@@ -177,6 +177,7 @@ class LocalizationManager(object):
         # speed and transform and current timestamp
         self._ego_pos = None
         self._speed = 0
+        self._ego_velocity = carla.Vector3D(0.0, 0.0, 0.0)
 
         # history track
         self._ego_pos_history = deque(maxlen=100)
@@ -203,11 +204,17 @@ class LocalizationManager(object):
         Currently implemented in a naive way.
         """
 
+        def _read_velocity_speed():
+            velocity = self.vehicle.get_velocity()
+            speed = math.sqrt(
+                velocity.x ** 2 + velocity.y ** 2 + velocity.z ** 2) * 3.6
+            return velocity, speed
+
         if not self.activate:
             self._ego_pos = self.vehicle.get_transform()
-            self._speed = get_speed(self.vehicle)
+            self._ego_velocity, self._speed = _read_velocity_speed()
         else:
-            speed_true = get_speed(self.vehicle)
+            self._ego_velocity, speed_true = _read_velocity_speed()
             speed_noise = self.add_speed_noise(speed_true)
 
             # gnss coordinates under ESU(Unreal coordinate system)
@@ -217,11 +224,13 @@ class LocalizationManager(object):
                                        self.geo_ref.latitude,
                                        self.geo_ref.longitude, 0.0)
 
+            vehicle_transform = self.vehicle.get_transform()
+
             # only use this for debugging purpose
-            location = self.vehicle.get_transform().location
+            location = vehicle_transform.location
 
             # We add synthetic noise to the heading direction
-            rotation = self.vehicle.get_transform().rotation
+            rotation = vehicle_transform.rotation
             heading_angle = self.add_heading_direction_noise(rotation.yaw)
 
             # assume the initial position is accurate
@@ -305,6 +314,12 @@ class LocalizationManager(object):
         Retrieve ego vehicle speed
         """
         return self._speed
+
+    def get_ego_velocity(self):
+        """
+        Retrieve the current tick's raw ego velocity vector.
+        """
+        return self._ego_velocity
 
     def destroy(self):
         """

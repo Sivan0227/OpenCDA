@@ -184,15 +184,32 @@ platoon_base:
   dec_algo: idm # idm, hard_code, phc, cacc, non-ah-idm, non-phc
   centralized_collision_avoidance:
     enabled: false # if true, use one-shot centralized braking baseline
-    max_dece: 4.8 # upper bound of centralized braking deceleration, m/s^2
+    max_dece: 9.0 # upper bound of centralized braking deceleration, m/s^2
     safety_margin: 0.2 # added to the one-shot required deceleration, m/s^2
     min_target_speed: 0.0 # target speed while executing the baseline, km/h
     release_speed: 1.0 # release the one-shot plan when all CAVs are below this speed, km/h
   max_capacity: 10
   inter_gap: 0.6 # desired time gap
   emergency_safey_gap: 3 # 最小刹车预留距离m
-  accept_dece: 4.8
-  cacc_emergency_dece: 4.8 # emergency braking deceleration for CACC baseline
+  accept_dece: 9.0
+  cacc_emergency_dece: 9.0 # emergency braking deceleration for CACC baseline
+  gfs_output_min: 1.0
+  gfs_output_max: 9.0
+  gfs_event_duration: 30.0
+  gfs_gap_eta: 0.6
+  gfs_dynamic_rolling_enabled: false # if true, refresh GFS b_tol every gfs_roll_period during an active event
+  gfs_roll_period: 0.5 # seconds between rolling GFS threshold updates
+  fsm_dynamic_switch_enabled: false # if true, allow emergency FSM state reconsideration during an active event
+  fsm_dynamic_switch_cooldown: 0.3 # minimum seconds between non-critical FSM switches
+  fsm_dynamic_decel_hysteresis: 0.2 # m/s^2 deadband around b_tol for dynamic FSM switching
+  fsm_dynamic_abort_lane_change_enabled: true # if dynamic FSM is enabled, allow pre-commit lane-change aborts
+  fsm_lane_change_abort_offset: 0.7 # m lateral offset below which a lane change is still abortable
+  fsm_lane_change_commit_offset: 1.3 # m lateral offset after which committed replan logic is used
+  fsm_waiting_direction_confirm_time: 0.2 # seconds a feasible waiting direction must remain preferred
+  fsm_waiting_direction_switch_margin: 0.5 # score margin needed to switch waiting preference
+  fsm_committed_lc_replan_enabled: true # if dynamic FSM is enabled, shorten committed lane-change time when needed
+  fsm_committed_lc_min_time: 1.0 # minimum emergency committed lane-change time, seconds
+  fsm_committed_lc_time_step: 0.1 # committed lane-change replanning search step, seconds
   phc_compression_time: 2.0 # finite horizon Tc for PHC spacing compression
   phc_standstill_gap: 3.0 # desired PHC bumper gap at standstill, m
   phc_emergency_headway: 0.6 # emergency time headway he used by PHC

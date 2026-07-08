@@ -100,7 +100,10 @@ class ObstacleVehicle(object):
     """
 
     def __init__(self, corners, o3d_bbx,
-                 vehicle=None, lidar=None, sumo2carla_ids=None):
+                 vehicle=None, lidar=None, sumo2carla_ids=None,
+                 sumo_speed_lookup=None, lidar_transform=None,
+                 lidar_world_sensor_matrix=None, load_transform=True,
+                 vehicle_location=None):
 
         if not vehicle:
             self.bounding_box = BoundingBox(corners)
@@ -113,7 +116,12 @@ class ObstacleVehicle(object):
         else:
             if sumo2carla_ids is None:
                 sumo2carla_ids = dict()
-            self.set_vehicle(vehicle, lidar, sumo2carla_ids)
+            self.set_vehicle(vehicle, lidar, sumo2carla_ids,
+                             sumo_speed_lookup=sumo_speed_lookup,
+                             lidar_transform=lidar_transform,
+                             lidar_world_sensor_matrix=lidar_world_sensor_matrix,
+                             load_transform=load_transform,
+                             vehicle_location=vehicle_location)
 
     def get_transform(self):
         """
@@ -168,7 +176,11 @@ class ObstacleVehicle(object):
         """
         self.velocity = velocity
 
-    def set_vehicle(self, vehicle, lidar, sumo2carla_ids):
+    def set_vehicle(self, vehicle, lidar, sumo2carla_ids,
+                    sumo_speed_lookup=None, lidar_transform=None,
+                    lidar_world_sensor_matrix=None,
+                    load_transform=True,
+                    vehicle_location=None):
         """
         Assign the attributes from carla.Vehicle to ObstacleVehicle.
 
@@ -188,24 +200,31 @@ class ObstacleVehicle(object):
             server. We will need this dict to read vehicle speed
             from sumo api--traci.
         """
-        self.location = vehicle.get_location()
-        self.transform = vehicle.get_transform()
+        self.location = vehicle_location \
+            if vehicle_location is not None else vehicle.get_location()
+        self.transform = vehicle.get_transform() if load_transform else None
         self.bounding_box = vehicle.bounding_box
         self.carla_id = vehicle.id
         self.type_id = vehicle.type_id
-        self.color = vehicle.attributes["color"] \
-            if hasattr(vehicle, "attributes") \
-               and "color" in vehicle.attributes else None
-
-        self.set_velocity(vehicle.get_velocity())
+        attributes = vehicle.attributes \
+            if hasattr(vehicle, "attributes") else {}
+        self.color = attributes["color"] if "color" in attributes else None
         # the vehicle controlled by sumo has speed 0 in carla,
         # thus we need to retrieve the correct number from sumo
+        sumo_speed = -1
         if len(sumo2carla_ids) > 0:
-            sumo_speed = get_speed_sumo(sumo2carla_ids, self.carla_id)
-            if sumo_speed > 0:
-                # todo: consider the yaw angle in the future
-                speed_vector = carla.Vector3D(sumo_speed, 0, 0)
-                self.set_velocity(speed_vector)
+            sumo_speed = sumo_speed_lookup(self.carla_id) \
+                if sumo_speed_lookup is not None else \
+                get_speed_sumo(sumo2carla_ids, self.carla_id)
+        if sumo_speed > 0:
+            # todo: consider the yaw angle in the future
+            speed_vector = carla.Vector3D(sumo_speed, 0, 0)
+            self.set_velocity(speed_vector)
+        else:
+            self.set_velocity(vehicle.get_velocity())
+
+        if lidar is None:
+            return
 
         # find the min and max boundary
         min_boundary = np.array([self.location.x - self.bounding_box.extent.x,
@@ -222,11 +241,15 @@ class ObstacleVehicle(object):
         max_boundary = max_boundary.reshape((4, 1))
         stack_boundary = np.hstack((min_boundary, max_boundary))
 
-        if lidar is None:
-            return
         # the boundary coord at the lidar sensor space
-        stack_boundary_sensor_cords = st.world_to_sensor(stack_boundary,
-                                                         lidar.get_transform())
+        if lidar_world_sensor_matrix is not None:
+            stack_boundary_sensor_cords = st.world_to_sensor_with_matrix(
+                stack_boundary, lidar_world_sensor_matrix)
+        else:
+            if lidar_transform is None:
+                lidar_transform = lidar.get_transform()
+            stack_boundary_sensor_cords = st.world_to_sensor(
+                stack_boundary, lidar_transform)
         # convert unreal space to o3d space
         stack_boundary_sensor_cords[:1, :] = - \
             stack_boundary_sensor_cords[:1, :]

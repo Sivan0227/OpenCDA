@@ -42,23 +42,25 @@ class Spline:
         self.y = y
 
         self.nx = len(x)  # dimension of x
-        h = np.diff(x)
+        h = np.diff(np.asarray(x, dtype=float))
 
         # calc coefficient c
         self.a = [iy for iy in y]
 
-        # calc coefficient c
-        A = self.__calc_A(h)
-        B = self.__calc_B(h)
-        self.c = np.linalg.solve(A, B)
-        #  print(self.c1)
+        # calc coefficient c. The matrix is tridiagonal; Thomas solve avoids
+        # building a dense matrix for every per-tick local path.
+        self.c = self.__calc_c(h)
 
         # calc spline coefficient b and d
-        for i in range(self.nx - 1):
-            self.d.append((self.c[i + 1] - self.c[i]) / (3.0 * h[i]))
-            tb = (self.a[i + 1] - self.a[i]) / h[i] - h[i] * \
-                (self.c[i + 1] + 2.0 * self.c[i]) / 3.0
-            self.b.append(tb)
+        a_array = np.asarray(self.a, dtype=float)
+        self.d = ((self.c[1:] - self.c[:-1]) / (3.0 * h)).tolist()
+        self.b = ((a_array[1:] - a_array[:-1]) / h -
+                  h * (self.c[1:] + 2.0 * self.c[:-1]) / 3.0).tolist()
+        self._x_array = np.asarray(self.x)
+        self._a_array = a_array
+        self._b_array = np.asarray(self.b)
+        self._c_array = np.asarray(self.c)
+        self._d_array = np.asarray(self.d)
 
     def calc(self, t):
         """
@@ -84,6 +86,19 @@ class Spline:
 
         return result
 
+    def calc_many(self, t_values):
+        """
+        Calc positions for multiple values.
+        """
+        t_values = np.asarray(t_values)
+        indices = np.searchsorted(self.x, t_values, side='right') - 1
+        indices = np.clip(indices, 0, len(self.b) - 1)
+        dx = t_values - self._x_array[indices]
+        return (self._a_array[indices] +
+                self._b_array[indices] * dx +
+                self._c_array[indices] * dx ** 2.0 +
+                self._d_array[indices] * dx ** 3.0)
+
     def calcd(self, t):
         """
         Calc first derivative. If t is outside of the input x, return None.
@@ -99,6 +114,18 @@ class Spline:
         result = self.b[i] + 2.0 * self.c[i] * dx + 3.0 * self.d[i] * dx ** 2.0
         return result
 
+    def calcd_many(self, t_values):
+        """
+        Calc first derivatives for multiple values.
+        """
+        t_values = np.asarray(t_values)
+        indices = np.searchsorted(self.x, t_values, side='right') - 1
+        indices = np.clip(indices, 0, len(self.b) - 1)
+        dx = t_values - self._x_array[indices]
+        return (self._b_array[indices] +
+                2.0 * self._c_array[indices] * dx +
+                3.0 * self._d_array[indices] * dx ** 2.0)
+
     def calcdd(self, t):
         """
         Calc second derivative, If t is outside of the input x, return None.
@@ -113,6 +140,17 @@ class Spline:
         dx = t - self.x[i]
         result = 2.0 * self.c[i] + 6.0 * self.d[i] * dx
         return result
+
+    def calcdd_many(self, t_values):
+        """
+        Calc second derivatives for multiple values.
+        """
+        t_values = np.asarray(t_values)
+        indices = np.searchsorted(self.x, t_values, side='right') - 1
+        indices = np.clip(indices, 0, len(self.b) - 1)
+        dx = t_values - self._x_array[indices]
+        return 2.0 * self._c_array[indices] + \
+            6.0 * self._d_array[indices] * dx
 
     def __search_index(self, x):
         """
@@ -147,6 +185,41 @@ class Spline:
             B[i + 1] = 3.0 * (self.a[i + 2] - self.a[i + 1]) / \
                 h[i + 1] - 3.0 * (self.a[i + 1] - self.a[i]) / h[i]
         return B
+
+    def __calc_c(self, h):
+        """
+        Solve the natural cubic spline tridiagonal system for c.
+        """
+        n = self.nx
+        lower = np.zeros(max(n - 1, 0))
+        diag = np.ones(n)
+        upper = np.zeros(max(n - 1, 0))
+        rhs = np.zeros(n)
+        a_array = np.asarray(self.a, dtype=float)
+
+        if n > 2:
+            lower[:-1] = h[:-1]
+            upper[1:] = h[1:]
+            diag[1:-1] = 2.0 * (h[:-1] + h[1:])
+            rhs[1:-1] = 3.0 * (a_array[2:] - a_array[1:-1]) / h[1:] - \
+                3.0 * (a_array[1:-1] - a_array[:-2]) / h[:-1]
+
+        c_prime = np.zeros(max(n - 1, 0))
+        d_prime = np.zeros(n)
+        c_prime[0] = upper[0] / diag[0] if n > 1 else 0.0
+        d_prime[0] = rhs[0] / diag[0]
+
+        for i in range(1, n):
+            denom = diag[i] - lower[i - 1] * c_prime[i - 1]
+            if i < n - 1:
+                c_prime[i] = upper[i] / denom
+            d_prime[i] = (rhs[i] - lower[i - 1] * d_prime[i - 1]) / denom
+
+        c = np.zeros(n)
+        c[-1] = d_prime[-1]
+        for i in range(n - 2, -1, -1):
+            c[i] = d_prime[i] - c_prime[i] * c[i + 1]
+        return c
 
 
 class Spline2D:
@@ -217,6 +290,20 @@ class Spline2D:
         dy = self.sy.calcd(s)
         yaw = math.atan2(dy, dx)
         return yaw
+
+    def calc_many(self, s_values):
+        """
+        Calculate position, yaw, and curvature for multiple arc lengths.
+        """
+        dx = self.sx.calcd_many(s_values)
+        ddx = self.sx.calcdd_many(s_values)
+        dy = self.sy.calcd_many(s_values)
+        ddy = self.sy.calcdd_many(s_values)
+        x = self.sx.calc_many(s_values)
+        y = self.sy.calc_many(s_values)
+        yaw = np.arctan2(dy, dx)
+        curvature = (ddy * dx - ddx * dy) / ((dx ** 2 + dy ** 2) ** (3 / 2))
+        return x, y, yaw, curvature
 
 
 def calc_spline_course(x, y, ds=0.1):

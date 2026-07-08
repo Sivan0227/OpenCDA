@@ -8,18 +8,22 @@
 
 
 import math
+import os
 import random
 import sys
+import time
 
 import numpy as np
 import carla
 
 from opencda.core.common.misc import get_speed, positive, cal_distance_angle
 from opencda.core.plan.collision_check import CollisionChecker
-from opencda.core.plan.local_planner_behavior import LocalPlanner
+from opencda.core.plan.local_planner_behavior import LocalPlanner, RoadOption
 from opencda.core.plan.global_route_planner import GlobalRoutePlanner
 from opencda.core.plan.global_route_planner_dao import GlobalRoutePlannerDAO
 from opencda.core.plan.planer_debug_helper import PlanDebugHelper
+
+PERF_TRACE = bool(os.environ.get("OPENCDA_TICK_TRACE_PATH", "").strip())
 
 
 class BehaviorAgent(object):
@@ -143,6 +147,12 @@ class BehaviorAgent(object):
         # obstacles
         self.white_list = []
         self.obstacle_vehicles = []
+        self._obstacle_lane_id_cache = {}
+        self._waypoint_cache = {}
+        self._ego_waypoint_cache_key = None
+        self._ego_waypoint_cache = None
+        self._ego_next_waypoint_cache = {}
+        self.perf_last_agent_run = {}
         self.objects = {}
 
         # debug helper
@@ -150,6 +160,68 @@ class BehaviorAgent(object):
         # print message in debug mode
         self.debug = False if 'debug' not in \
                               config_yaml else config_yaml['debug']
+
+    def _reset_tick_caches(self):
+        """
+        Clear caches that are valid only for the current localization update.
+        """
+        self._waypoint_cache = {}
+        self._ego_waypoint_cache_key = None
+        self._ego_waypoint_cache = None
+        self._ego_next_waypoint_cache = {}
+
+    @staticmethod
+    def _location_cache_key(location):
+        return (id(location), location.x, location.y, location.z)
+
+    def get_cached_waypoint(self, location):
+        """
+        Return map.get_waypoint(location), cached within one agent tick.
+        """
+        key = self._location_cache_key(location)
+        if key not in self._waypoint_cache:
+            self._waypoint_cache[key] = self._map.get_waypoint(location)
+        return self._waypoint_cache[key]
+
+    def get_ego_waypoint(self):
+        """
+        Return the ego waypoint for the current tick and pose.
+        """
+        ego_loc = self._ego_pos.location
+        key = self._location_cache_key(ego_loc)
+        if key != self._ego_waypoint_cache_key:
+            self._ego_waypoint_cache = self.get_cached_waypoint(ego_loc)
+            self._ego_waypoint_cache_key = key
+            self._ego_next_waypoint_cache = {}
+        return self._ego_waypoint_cache
+
+    def get_ego_next_waypoints(self, distance):
+        """
+        Return ego_wpt.next(distance), cached for the current ego waypoint.
+        """
+        ego_wpt = self.get_ego_waypoint()
+        key = (self._ego_waypoint_cache_key, distance)
+        next_wpts = self._ego_next_waypoint_cache.get(key)
+        if next_wpts is None:
+            next_wpts = ego_wpt.next(distance)
+            self._ego_next_waypoint_cache[key] = next_wpts
+        return next_wpts
+
+    def _perf_trace_enabled(self):
+        return PERF_TRACE
+
+    def _reset_agent_run_perf(self):
+        if PERF_TRACE:
+            self.perf_last_agent_run = {}
+
+    def _perf_start(self):
+        return time.perf_counter() if PERF_TRACE else 0.0
+
+    def _perf_add_elapsed(self, key, start):
+        if PERF_TRACE:
+            self.perf_last_agent_run[key] = \
+                self.perf_last_agent_run.get(key, 0.0) + \
+                (time.perf_counter() - start) * 1000.0
 
     def update_information(self, ego_pos, ego_speed, objects):
         """
@@ -170,6 +242,7 @@ class BehaviorAgent(object):
         # update localization information
         self._ego_speed = ego_speed
         self._ego_pos = ego_pos
+        self._reset_tick_caches()
         # self._ego_state = False
         self._ego_follow_state = False
         self.break_distance = self._ego_speed / 3.6 * self.emergency_param
@@ -180,6 +253,7 @@ class BehaviorAgent(object):
         # current version only consider about vehicles
         obstacle_vehicles = objects['vehicles']
         self.obstacle_vehicles = self.white_list_match(obstacle_vehicles)
+        self._obstacle_lane_id_cache = {}
 
         # update the debug helper
         self.debug_helper.update(ego_speed, self.ttc)
@@ -195,6 +269,17 @@ class BehaviorAgent(object):
         Add vehicle manager to white list.
         """
         self.white_list.append(vm)
+
+    def get_obstacle_lane_id(self, obstacle_vehicle):
+        """
+        Return an obstacle lane id, cached for the current agent update.
+        """
+        cache_key = id(obstacle_vehicle)
+        if cache_key not in self._obstacle_lane_id_cache:
+            self._obstacle_lane_id_cache[cache_key] = \
+                self.get_cached_waypoint(
+                    obstacle_vehicle.get_location()).lane_id
+        return self._obstacle_lane_id_cache[cache_key]
 
     def white_list_match(self, obstacles):
         """
@@ -213,14 +298,18 @@ class BehaviorAgent(object):
         new_obstacle_list : list
             The new list of obstacles.
         """
+        if not self.white_list:
+            return list(obstacles)
+
         new_obstacle_list = []
 
         for o in obstacles:
             flag = False
-            o_x = o.get_location().x
-            o_y = o.get_location().y
+            o_loc = o.get_location()
+            o_x = o_loc.x
+            o_y = o_loc.y
 
-            o_waypoint = self._map.get_waypoint(o.get_location())
+            o_waypoint = self.get_cached_waypoint(o_loc)
             o_lane_id = o_waypoint.lane_id
 
             for vm in self.white_list:
@@ -228,7 +317,7 @@ class BehaviorAgent(object):
                 vm_x = pos.location.x
                 vm_y = pos.location.y
 
-                w_waypoint = self._map.get_waypoint(pos.location)
+                w_waypoint = self.get_cached_waypoint(pos.location)
                 w_lane_id = w_waypoint.lane_id
 
                 # if the id is different, then not matched for sure
@@ -248,7 +337,7 @@ class BehaviorAgent(object):
         nearst_ob = None
         for vehicle in self.obstacle_vehicles:
             ob_pos = vehicle.get_location()
-            if self._map.get_waypoint(ob_pos).lane_id == wpt_lane \
+            if self.get_obstacle_lane_id(vehicle) == wpt_lane \
                 and ob_pos.x > self._ego_pos.location.x - 8 and wpt.transform.location.x > ob_pos.x :
                 if nearest_dis > abs(ob_pos.x-self._ego_pos.location.x):
                     nearst_ob = vehicle
@@ -261,11 +350,11 @@ class BehaviorAgent(object):
         lane_change_t = self.emgc_lc_time
         # 计算2s后的同车道位置，位移至左右车道位置
         ego_vehicle_loc = self._ego_pos.location
-        ego_wpt = self._map.get_waypoint(ego_vehicle_loc)
+        ego_wpt = self.get_ego_waypoint()
         
-        left_wpt = ego_wpt.next(
+        left_wpt = self.get_ego_next_waypoints(
                 max(lane_change_t * self._ego_speed / 3.6, 5))[0].get_left_lane()
-        right_wpt = ego_wpt.next(
+        right_wpt = self.get_ego_next_waypoints(
             max(lane_change_t * self._ego_speed / 3.6, 5))[0].get_right_lane()
         
         if not left_wpt:
@@ -309,6 +398,7 @@ class BehaviorAgent(object):
         clean_history : boolean
             Flag to clean the waypoint history.
         """
+        trace_start = self._perf_start()
         if clean:
             self.get_local_planner().get_waypoints_queue().clear()
             self.get_local_planner().get_trajectory().clear()
@@ -337,6 +427,7 @@ class BehaviorAgent(object):
         route_trace = self._trace_route(self.start_waypoint, end_waypoint)
 
         self._local_planner.set_global_plan(route_trace, clean)
+        self._perf_add_elapsed('behavior_set_destination_ms', trace_start)
 
     def set_dece(self,dece):
         self._ego_dec = dece
@@ -387,6 +478,11 @@ class BehaviorAgent(object):
         end_waypoint : carla.waypoint
             Final position.
         """
+        same_lane_route = self._trace_same_lane_forward(
+            start_waypoint, end_waypoint)
+        if same_lane_route is not None:
+            return same_lane_route
+
         # Setting up global router
         if self._global_planner is None:
             wld = self.vehicle.get_world()
@@ -401,6 +497,39 @@ class BehaviorAgent(object):
             start_waypoint.transform.location,
             end_waypoint.transform.location)
 
+        return route
+
+    def _trace_same_lane_forward(self, start_waypoint, end_waypoint):
+        if start_waypoint.road_id != end_waypoint.road_id or \
+                start_waypoint.lane_id != end_waypoint.lane_id or \
+                end_waypoint.s <= start_waypoint.s:
+            return None
+        if start_waypoint.is_junction or end_waypoint.is_junction:
+            return None
+
+        route = [(start_waypoint, RoadOption.LANEFOLLOW)]
+        current = start_waypoint
+        step = max(float(self._sampling_resolution), 1.0)
+        max_steps = int(max((end_waypoint.s - start_waypoint.s) / step, 1)) + 2
+        for _ in range(max_steps):
+            if end_waypoint.s - current.s <= step:
+                break
+            next_wpts = current.next(step)
+            if not next_wpts:
+                return None
+            same_lane = [
+                candidate for candidate in next_wpts
+                if candidate.road_id == start_waypoint.road_id and
+                candidate.lane_id == start_waypoint.lane_id
+            ]
+            if not same_lane:
+                return None
+            next_wpt = same_lane[0]
+            if next_wpt.s <= current.s:
+                return None
+            current = next_wpt
+            route.append((current, RoadOption.LANEFOLLOW))
+        route.append((end_waypoint, RoadOption.LANEFOLLOW))
         return route
 
     def traffic_light_manager(self, waypoint):
@@ -475,29 +604,52 @@ class BehaviorAgent(object):
         adjacent_check : boolean
             Whether it is a check for adjacent lane.
         """
-
-        def dist(v):
-            return v.get_location().distance(waypoint.transform.location)
+        trace_start = self._perf_start()
 
         vehicle_state = False
         min_distance = 100000
         target_vehicle = None
+        path_collision_cache = \
+            self._collision_check.build_path_collision_cache(
+                rx, ry, ryaw, self._ego_speed / 3.6, adjacent_check)
+        if path_collision_cache is None:
+            self._perf_add_elapsed('behavior_collision_manager_ms',
+                                   trace_start)
+            return vehicle_state, target_vehicle, min_distance
+        _, circle_min, circle_max = path_collision_cache
 
         for vehicle in self.obstacle_vehicles:
+            vehicle_loc = vehicle.get_location()
+            vehicle_box = vehicle.get_bounding_box() \
+                if hasattr(vehicle, "get_bounding_box") else \
+                vehicle.bounding_box
+            extent_bound = max(vehicle_box.extent.x, vehicle_box.extent.y)
+            if vehicle_loc.x + extent_bound < circle_min[0] or \
+                    vehicle_loc.x - extent_bound > circle_max[0] or \
+                    vehicle_loc.y + extent_bound < circle_min[1] or \
+                    vehicle_loc.y - extent_bound > circle_max[1]:
+                continue
+            vehicle_waypoint = self.get_cached_waypoint(vehicle_loc)
             collision_free = self._collision_check.collision_circle_check(
                 rx, ry, ryaw, vehicle, self._ego_speed / 3.6, self._map,
-                adjacent_check=adjacent_check)
+                adjacent_check=adjacent_check,
+                obstacle_vehicle_loc=vehicle_loc,
+                obstacle_vehicle_yaw=vehicle_waypoint.transform.rotation.yaw,
+                obstacle_bounding_box=vehicle_box,
+                path_collision_cache=path_collision_cache)
             if not collision_free:
                 vehicle_state = True
 
                 # the vehicle length is typical 3 meters,
                 # so we need to consider that when calculating the distance
-                distance = positive(dist(vehicle) - 3)
+                distance = positive(
+                    vehicle_loc.distance(waypoint.transform.location) - 3)
 
                 if distance < min_distance:
                     min_distance = distance
                     target_vehicle = vehicle
 
+        self._perf_add_elapsed('behavior_collision_manager_ms', trace_start)
         return vehicle_state, target_vehicle, min_distance
 
     def overtake_management(self, obstacle_vehicle):
@@ -516,7 +668,7 @@ class BehaviorAgent(object):
         """
         # obstacle vehicle's location
         obstacle_vehicle_loc = obstacle_vehicle.get_location()
-        obstacle_vehicle_wpt = self._map.get_waypoint(obstacle_vehicle_loc)
+        obstacle_vehicle_wpt = self.get_cached_waypoint(obstacle_vehicle_loc)
 
         # whether a lane change is allowed
         left_turn = obstacle_vehicle_wpt.left_lane_marking.lane_change
@@ -539,8 +691,7 @@ class BehaviorAgent(object):
                 carla_map=self._map,
                 overtake=True, world=self.vehicle.get_world())
             vehicle_state, _, _ = self.collision_manager(
-                rx, ry, ryaw, self._map.get_waypoint(
-                    self._ego_pos.location), True)
+                rx, ry, ryaw, self.get_ego_waypoint(), True)
             if not vehicle_state:
                 print("left overtake is operated")
                 self.overtake_counter = 100
@@ -570,8 +721,7 @@ class BehaviorAgent(object):
                 world=self.vehicle.get_world())
 
             vehicle_state, _, _ = self.collision_manager(
-                rx, ry, ryaw, self._map.get_waypoint(
-                    self._ego_pos.location), True)
+                rx, ry, ryaw, self.get_ego_waypoint(), True)
             if not vehicle_state:
                 print("right overtake is operated")
                 self.overtake_counter = 100
@@ -599,7 +749,8 @@ class BehaviorAgent(object):
         vehicle_state : boolean
             Whether the lane change is dangerous.
         """
-        ego_wpt = self._map.get_waypoint(self._ego_pos.location)
+        trace_start = self._perf_start()
+        ego_wpt = self.get_ego_waypoint()
         ego_lane_id = ego_wpt.lane_id
         target_wpt = None
 
@@ -609,6 +760,8 @@ class BehaviorAgent(object):
                 target_wpt = wpt[0]
                 break
         if not target_wpt:
+            self._perf_add_elapsed('behavior_lane_change_mgmt_ms',
+                                   trace_start)
             return True
 
         rx, ry, ryaw = self._collision_check.adjacent_lane_collision_check(
@@ -618,8 +771,8 @@ class BehaviorAgent(object):
             carla_map=self._map,
             world=self.vehicle.get_world())
         vehicle_state, _, _ = self.collision_manager(
-            rx, ry, ryaw, self._map.get_waypoint(
-                self._ego_pos.location), adjacent_check=True)
+            rx, ry, ryaw, self.get_ego_waypoint(), adjacent_check=True)
+        self._perf_add_elapsed('behavior_lane_change_mgmt_ms', trace_start)
         return not vehicle_state
 
     def car_following_manager(self, vehicle, distance, target_speed=None):
@@ -689,12 +842,16 @@ class BehaviorAgent(object):
         is_junc : boolean
             Whether there is any future waypoint in the junction shortly.
         """
+        trace_start = self._perf_start()
         for tl in objects['traffic_lights']:
             for wpt, _ in waypoint_buffer:
                 distance = \
                     tl.get_location().distance(wpt.transform.location)
                 if distance < 20:
+                    self._perf_add_elapsed(
+                        'behavior_intersection_ms', trace_start)
                     return True
+        self._perf_add_elapsed('behavior_intersection_ms', trace_start)
         return False
 
     def is_close_to_destination(self):
@@ -735,6 +892,7 @@ class BehaviorAgent(object):
 
 
         """
+        trace_start = self._perf_start()
         # the lane change is forbidden if driving within a large curve
         if len(rk) > 2 and np.mean(np.abs(np.array(rk))) > 0.04:
             lane_change_allowed = False
@@ -753,6 +911,7 @@ class BehaviorAgent(object):
             if not lane_change_allowed:
                 print("lane change not allowed")
 
+        self._perf_add_elapsed('behavior_lane_permission_ms', trace_start)
         return lane_change_allowed
 
     def get_push_destination(self, ego_vehicle_wp, is_intersection):
@@ -821,7 +980,7 @@ class BehaviorAgent(object):
         """
         # retrieve ego location
         ego_vehicle_loc = self._ego_pos.location
-        ego_vehicle_wp = self._map.get_waypoint(ego_vehicle_loc)
+        ego_vehicle_wp = self.get_ego_waypoint()
         waipoint_buffer = self.get_local_planner().get_waypoint_buffer()
 
         # ttc reset to 1000 at the beginning
@@ -845,7 +1004,10 @@ class BehaviorAgent(object):
             return -1000,0
 
         # 1. Traffic light management
-        if self.traffic_light_manager(ego_vehicle_wp) != 0:
+        trace_start = self._perf_start()
+        traffic_light_status = self.traffic_light_manager(ego_vehicle_wp)
+        self._perf_add_elapsed('behavior_traffic_light_ms', trace_start)
+        if traffic_light_status != 0:
             return 0, None
 
         # 2. when the temporary route is finished, we return to the global route
@@ -871,7 +1033,9 @@ class BehaviorAgent(object):
             self.overtake_allowed = True and self.overtake_allowed_origin
 
         # Path generation based on the global route
+        trace_start = self._perf_start()
         rx, ry, rk, ryaw = self._local_planner.generate_path()
+        self._perf_add_elapsed('behavior_generate_path_ms', trace_start)
 
         # check whether lane change is allowed
         self.lane_change_allowed = self.check_lane_change_permission(lane_change_allowed, collision_detector_enabled, rk)
@@ -879,8 +1043,11 @@ class BehaviorAgent(object):
         # 3. Collision check
         is_hazard = False
         if collision_detector_enabled:
+            trace_start = self._perf_start()
             is_hazard, obstacle_vehicle, distance = self.collision_manager(
                 rx, ry, ryaw, ego_vehicle_wp)
+            self._perf_add_elapsed('behavior_primary_collision_ms',
+                                   trace_start)
         car_following_flag = False
 
         if not is_hazard:
@@ -903,7 +1070,9 @@ class BehaviorAgent(object):
                 reset_target.transform.location,
                 clean=True,
                 end_reset=False)
+            trace_start = self._perf_start()
             rx, ry, rk, ryaw = self._local_planner.generate_path()
+            self._perf_add_elapsed('behavior_generate_path_ms', trace_start)
 
         # 5. the case that vehicle is blocking in front and overtake not
         # allowed or it is doing overtaking the second condition is to
@@ -916,9 +1085,9 @@ class BehaviorAgent(object):
         elif is_hazard and self.overtake_allowed and \
                 self.overtake_counter <= 0:
             obstacle_speed = get_speed(obstacle_vehicle)
-            obstacle_lane_id = self._map.get_waypoint(obstacle_vehicle.get_location()).lane_id
-            ego_lane_id = self._map.get_waypoint(
-                self._ego_pos.location).lane_id
+            obstacle_lane_id = self.get_cached_waypoint(
+                obstacle_vehicle.get_location()).lane_id
+            ego_lane_id = self.get_ego_waypoint().lane_id
             # overtake the obstacle vehicle only when speed is bigger and the
             # lane id is the same
             if ego_lane_id == obstacle_lane_id:
@@ -929,7 +1098,10 @@ class BehaviorAgent(object):
                 # front obstacle
 
                 if self._ego_speed >= obstacle_speed - 5:
+                    trace_start = self._perf_start()
                     car_following_flag = self.overtake_management(obstacle_vehicle)
+                    self._perf_add_elapsed('behavior_overtake_ms',
+                                           trace_start)
                 else:
                     car_following_flag = True
         # print("-------------------------------",is_hazard,car_following_flag)
@@ -940,14 +1112,18 @@ class BehaviorAgent(object):
                 return 0, None
 
             target_speed = self.car_following_manager(obstacle_vehicle, distance, target_speed)
+            trace_start = self._perf_start()
             target_speed, target_loc = self._local_planner.run_step(
                 rx, ry, rk, target_speed=target_speed)
+            self._perf_add_elapsed('behavior_local_planner_ms', trace_start)
             return target_speed, target_loc
 
         # 8. Normal behavior
+        trace_start = self._perf_start()
         target_speed, target_loc = self._local_planner.run_step(
             rx, ry, rk, target_speed=self.max_speed - self.speed_lim_dist
             if not target_speed else target_speed)
+        self._perf_add_elapsed('behavior_local_planner_ms', trace_start)
         return target_speed, target_loc
 
 

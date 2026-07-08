@@ -43,11 +43,22 @@ class EvaluationManager(object):
 
         current_path = os.path.dirname(os.path.realpath(__file__))
 
-        self.eval_save_path = os.path.join(
+        self.eval_save_path = os.path.abspath(os.path.join(
             current_path, '../../../evaluation_outputs',
-            script_name + '_' + current_time)
-        if not os.path.exists(self.eval_save_path):
-            os.makedirs(self.eval_save_path)
+            script_name + '_' + current_time))
+        self._ensure_eval_dir()
+
+    def _ensure_eval_dir(self):
+        """Create the evaluation output folder before any file write."""
+
+        os.makedirs(self.eval_save_path, exist_ok=True)
+
+    def _save_figure(self, figure, figure_save_path, dpi):
+        """Save a figure with normalized paths to avoid Windows path issues."""
+
+        figure_save_path = os.path.abspath(figure_save_path)
+        os.makedirs(os.path.dirname(figure_save_path), exist_ok=True)
+        figure.savefig(figure_save_path, dpi=dpi)
 
     def save_trajectory_csv(self, veh_info, sumo_veh_info):
         """
@@ -60,6 +71,7 @@ class EvaluationManager(object):
         - spd/tgt_spd/status 仅 CAV 有值，HDV 填空字符串
         """
         csv_path = os.path.join(self.eval_save_path, 'trajectory.csv')
+        self._ensure_eval_dir()
         fieldnames = ['vehicle_type', 'vehicle_id', 'frame', 'time',
                       'x', 'y', 'lane_id', 'road_id',
                       'spd', 'tgt_spd', 'brake', 'fsm', 'status',
@@ -72,6 +84,7 @@ class EvaluationManager(object):
                       'debug_front_actor_id', 'debug_front_status',
                       'debug_selected_lane_id', 'debug_finish_ref_lane',
                       'debug_ego_lane_id', 'debug_ego_yaw',
+                      'debug_lane_change_time',
                       'debug_waiting_order_hold',
                       'debug_selected_front_actor_id',
                       'debug_selected_front_speed',
@@ -93,7 +106,27 @@ class EvaluationManager(object):
                        'debug_emergency_expected_dis',
                        'debug_emergency_acc_raw',
                        'debug_emergency_acc_final',
-                       'debug_emergency_next_speed']
+                       'debug_emergency_next_speed',
+                       'debug_dynamic_hazard_source',
+                       'debug_dynamic_hazard_x',
+                       'debug_dynamic_hazard_gap',
+                       'debug_dynamic_dece_needed',
+                       'debug_gfs_event_id',
+                       'debug_gfs_event_active',
+                       'debug_gfs_threshold',
+                       'debug_gfs_normalized_output',
+                       'debug_gfs_trigger_ttc',
+                       'debug_gfs_event_source',
+                       'debug_gfs_r_lon',
+                       'debug_gfs_h_risk',
+                       'debug_gfs_c_lon',
+                       'debug_gfs_c_space',
+                       'debug_gfs_g_cap',
+                       'debug_gfs_rule_set_id',
+                       'debug_gfs_rule_activations_json',
+                       'debug_gfs_rule_contributions_json',
+                       'debug_gfs_cost_active',
+                       'debug_gfs_single_start_time']
         with open(csv_path, 'w', newline='') as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
@@ -136,6 +169,7 @@ class EvaluationManager(object):
                         'debug_finish_ref_lane': info['debug_finish_ref_lane'][frame] if info.get('debug_finish_ref_lane') else '',
                         'debug_ego_lane_id': info['debug_ego_lane_id'][frame] if info.get('debug_ego_lane_id') else '',
                         'debug_ego_yaw': info['debug_ego_yaw'][frame] if info.get('debug_ego_yaw') else '',
+                        'debug_lane_change_time': info['debug_lane_change_time'][frame] if info.get('debug_lane_change_time') else '',
                         'debug_waiting_order_hold': info['debug_waiting_order_hold'][frame] if info.get('debug_waiting_order_hold') else '',
                         'debug_selected_front_actor_id': info['debug_selected_front_actor_id'][frame] if info.get('debug_selected_front_actor_id') else '',
                         'debug_selected_front_speed': info['debug_selected_front_speed'][frame] if info.get('debug_selected_front_speed') else '',
@@ -158,6 +192,26 @@ class EvaluationManager(object):
                         'debug_emergency_acc_raw': info['debug_emergency_acc_raw'][frame] if info.get('debug_emergency_acc_raw') else '',
                         'debug_emergency_acc_final': info['debug_emergency_acc_final'][frame] if info.get('debug_emergency_acc_final') else '',
                         'debug_emergency_next_speed': info['debug_emergency_next_speed'][frame] if info.get('debug_emergency_next_speed') else '',
+                        'debug_dynamic_hazard_source': info['debug_dynamic_hazard_source'][frame] if info.get('debug_dynamic_hazard_source') else '',
+                        'debug_dynamic_hazard_x': info['debug_dynamic_hazard_x'][frame] if info.get('debug_dynamic_hazard_x') else '',
+                        'debug_dynamic_hazard_gap': info['debug_dynamic_hazard_gap'][frame] if info.get('debug_dynamic_hazard_gap') else '',
+                        'debug_dynamic_dece_needed': info['debug_dynamic_dece_needed'][frame] if info.get('debug_dynamic_dece_needed') else '',
+                        'debug_gfs_event_id': info['debug_gfs_event_id'][frame] if info.get('debug_gfs_event_id') else '',
+                        'debug_gfs_event_active': info['debug_gfs_event_active'][frame] if info.get('debug_gfs_event_active') else '',
+                        'debug_gfs_threshold': info['debug_gfs_threshold'][frame] if info.get('debug_gfs_threshold') else '',
+                        'debug_gfs_normalized_output': info['debug_gfs_normalized_output'][frame] if info.get('debug_gfs_normalized_output') else '',
+                        'debug_gfs_trigger_ttc': info['debug_gfs_trigger_ttc'][frame] if info.get('debug_gfs_trigger_ttc') else '',
+                        'debug_gfs_event_source': info['debug_gfs_event_source'][frame] if info.get('debug_gfs_event_source') else '',
+                        'debug_gfs_r_lon': info['debug_gfs_r_lon'][frame] if info.get('debug_gfs_r_lon') else '',
+                        'debug_gfs_h_risk': info['debug_gfs_h_risk'][frame] if info.get('debug_gfs_h_risk') else '',
+                        'debug_gfs_c_lon': info['debug_gfs_c_lon'][frame] if info.get('debug_gfs_c_lon') else '',
+                        'debug_gfs_c_space': info['debug_gfs_c_space'][frame] if info.get('debug_gfs_c_space') else '',
+                        'debug_gfs_g_cap': info['debug_gfs_g_cap'][frame] if info.get('debug_gfs_g_cap') else '',
+                        'debug_gfs_rule_set_id': info['debug_gfs_rule_set_id'][frame] if info.get('debug_gfs_rule_set_id') else '',
+                        'debug_gfs_rule_activations_json': info['debug_gfs_rule_activations_json'][frame] if info.get('debug_gfs_rule_activations_json') else '',
+                        'debug_gfs_rule_contributions_json': info['debug_gfs_rule_contributions_json'][frame] if info.get('debug_gfs_rule_contributions_json') else '',
+                        'debug_gfs_cost_active': info['debug_gfs_cost_active'][frame] if info.get('debug_gfs_cost_active') else '',
+                        'debug_gfs_single_start_time': info['debug_gfs_single_start_time'][frame] if info.get('debug_gfs_single_start_time') else '',
                     })
 
             # HDV 行（SUMO 车辆）
@@ -196,7 +250,8 @@ class EvaluationManager(object):
                         'debug_selected_lane_id': '',
                         'debug_finish_ref_lane': '',
                         'debug_ego_lane_id': '',
-                        'debug_ego_yaw': '',
+                        'debug_ego_yaw': info['yaw'][frame] if info.get('yaw') else '',
+                        'debug_lane_change_time': '',
                         'debug_waiting_order_hold': '',
                         'debug_selected_front_actor_id': '',
                         'debug_selected_front_speed': '',
@@ -211,6 +266,26 @@ class EvaluationManager(object):
                         'debug_hazard_lane_id': '',
                         'debug_hazard_is_platoon': '',
                         'debug_hazard_source': '',
+                        'debug_dynamic_hazard_source': '',
+                        'debug_dynamic_hazard_x': '',
+                        'debug_dynamic_hazard_gap': '',
+                        'debug_dynamic_dece_needed': '',
+                        'debug_gfs_event_id': '',
+                        'debug_gfs_event_active': '',
+                        'debug_gfs_threshold': '',
+                        'debug_gfs_normalized_output': '',
+                        'debug_gfs_trigger_ttc': '',
+                        'debug_gfs_event_source': '',
+                        'debug_gfs_r_lon': '',
+                        'debug_gfs_h_risk': '',
+                        'debug_gfs_c_lon': '',
+                        'debug_gfs_c_space': '',
+                        'debug_gfs_g_cap': '',
+                        'debug_gfs_rule_set_id': '',
+                        'debug_gfs_rule_activations_json': '',
+                        'debug_gfs_rule_contributions_json': '',
+                        'debug_gfs_cost_active': '',
+                        'debug_gfs_single_start_time': '',
                     })
         print(f'[EvalManager] Trajectory CSV saved → {csv_path}')
 
@@ -260,7 +335,7 @@ class EvaluationManager(object):
                 self.eval_save_path,
                 '%d_kinematics_plotting.png' %
                 actor_id)
-            figure.savefig(figure_save_path, dpi=100)
+            self._save_figure(figure, figure_save_path, dpi=100)
 
             lprint(log_file, perform_txt)
 
@@ -284,7 +359,7 @@ class EvaluationManager(object):
                 self.eval_save_path,
                 '%d_localization_plotting.png' %
                 actor_id)
-            figure.savefig(figure_save_path, dpi=100)
+            self._save_figure(figure, figure_save_path, dpi=100)
 
             # save log txt
             lprint(log_file, perform_txt)
@@ -308,7 +383,7 @@ class EvaluationManager(object):
                 self.eval_save_path,
                 '%s_platoon_plotting.png' %
                 pmid)
-            figure.savefig(figure_save_path, dpi=100)
+            self._save_figure(figure, figure_save_path, dpi=100)
 
             # save log txt
             lprint(log_file, perform_txt)
@@ -324,7 +399,7 @@ class EvaluationManager(object):
         figure_save_path = os.path.join(
             self.eval_save_path,
             'pid_info.svg' )
-        fig.savefig(figure_save_path, dpi=2000)
+        self._save_figure(fig, figure_save_path, dpi=2000)
 
     @staticmethod
     def _build_time_axis(veh):
@@ -477,7 +552,7 @@ class EvaluationManager(object):
         figure_save_path = os.path.join(
             self.eval_save_path,
             'cav_profile_overview.png')
-        fig.savefig(figure_save_path, dpi=300)
+        self._save_figure(fig, figure_save_path, dpi=300)
         plt.close(fig)
     
     def sivan_eval(self,log_file,veh_info):
@@ -592,7 +667,7 @@ class EvaluationManager(object):
         figure_save_path = os.path.join(
             self.eval_save_path,
             'veh_info.svg' )
-        fig.savefig(figure_save_path, dpi=2000)
+        self._save_figure(fig, figure_save_path, dpi=2000)
 
         # save log txt
         # lprint(log_file, perform_txt)

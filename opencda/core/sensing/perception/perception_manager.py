@@ -9,6 +9,7 @@ Perception module base.
 import weakref
 import sys
 import time
+import os
 
 import carla
 import cv2
@@ -24,6 +25,8 @@ from opencda.core.sensing.perception.static_obstacle import TrafficLight
 from opencda.core.sensing.perception.o3d_lidar_libs import \
     o3d_visualizer_init, o3d_pointcloud_encode, o3d_visualizer_show, \
     o3d_camera_lidar_fusion
+
+PERF_TRACE = bool(os.environ.get("OPENCDA_TICK_TRACE_PATH", "").strip())
 
 
 class CameraSensor:
@@ -81,6 +84,7 @@ class CameraSensor:
         # camera attributes
         self.image_width = int(self.sensor.attributes['image_size_x'])
         self.image_height = int(self.sensor.attributes['image_size_y'])
+        self.intrinsic = st.get_camera_intrinsic(self.sensor)
 
     @staticmethod
     def spawn_point_estimation(relative_position, global_position):
@@ -436,9 +440,32 @@ class PerceptionManager:
 
         # the dictionary contains all objects
         self.objects = {}
+        self.perf_last_detect = {}
         # traffic light detection related
         self.traffic_thresh = config_yaml['traffic_light_thresh'] \
             if 'traffic_light_thresh' in config_yaml else 50
+
+    def _vehicle_actor_snapshot(self, world):
+        if hasattr(self.cav_world, "get_vehicle_actor_snapshot"):
+            return self.cav_world.get_vehicle_actor_snapshot(world)
+        return world.get_actors().filter("*vehicle*")
+
+    def _vehicle_actor_location_snapshot(self, world):
+        if hasattr(self.cav_world, "get_vehicle_actor_location_snapshot"):
+            return self.cav_world.get_vehicle_actor_location_snapshot(world)
+        return [
+            (vehicle, vehicle.get_location())
+            for vehicle in self._vehicle_actor_snapshot(world)]
+
+    def _traffic_light_actor_snapshot(self, world):
+        if hasattr(self.cav_world, "get_traffic_light_actor_snapshot"):
+            return self.cav_world.get_traffic_light_actor_snapshot(world)
+        return world.get_actors().filter('traffic.traffic_light*')
+
+    def _sumo_speed_lookup(self):
+        if hasattr(self.cav_world, "get_sumo_speed_by_carla_id"):
+            return self.cav_world.get_sumo_speed_by_carla_id
+        return None
 
     def dist(self, a):
         """
@@ -473,6 +500,8 @@ class PerceptionManager:
 
         """
         self.ego_pos = ego_pos
+        if PERF_TRACE:
+            self.perf_last_detect = {}
 
         objects = {'vehicles': [],
                    'traffic_lights': []}
@@ -583,39 +612,94 @@ class PerceptionManager:
             Updated object dictionary.
         """
         world = self.carla_world
+        trace_enabled = PERF_TRACE
+        perf = {}
 
-        vehicle_list = world.get_actors().filter("*vehicle*")
+        stage_start = time.perf_counter() if trace_enabled else 0.0
+        vehicle_location_list = self._vehicle_actor_location_snapshot(world)
+        if trace_enabled:
+            perf["actor_snapshot_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
+
         thresh = self.server_detection_range_data_dump \
             if self.data_dump else self.server_detection_range
+        thresh_square = thresh * thresh
 
-        vehicle_list = [v for v in vehicle_list if self.dist(v) < thresh and
-                        v.id != self.id]
+        stage_start = time.perf_counter() if trace_enabled else 0.0
+        vehicle_loc_pairs = []
+        for vehicle, location in vehicle_location_list:
+            if vehicle.id == self.id:
+                continue
+            dx = location.x - self.ego_pos.location.x
+            dy = location.y - self.ego_pos.location.y
+            dz = location.z - self.ego_pos.location.z
+            if dx * dx + dy * dy + dz * dz < thresh_square:
+                vehicle_loc_pairs.append((vehicle, location))
+        if trace_enabled:
+            perf["range_filter_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
 
         # use semantic lidar to filter out vehicles out of the range
         if self.data_dump:
+            stage_start = time.perf_counter() if trace_enabled else 0.0
+            loc_by_id = {vehicle.id: location
+                         for vehicle, location in vehicle_loc_pairs}
+            vehicle_list = [vehicle for vehicle, _ in vehicle_loc_pairs]
             vehicle_list = self.filter_vehicle_out_sensor(vehicle_list)
+            vehicle_loc_pairs = [
+                (vehicle, loc_by_id[vehicle.id]
+                 if vehicle.id in loc_by_id else vehicle.get_location())
+                for vehicle in vehicle_list]
+            if trace_enabled:
+                perf["data_dump_filter_ms"] = (
+                    time.perf_counter() - stage_start) * 1000.0
 
         # convert carla.Vehicle to opencda.ObstacleVehicle if lidar
         # visualization is required.
+        sumo_speed_lookup = self._sumo_speed_lookup()
+        load_transform = bool(self.camera_visualize or self.lidar)
         if self.lidar:
+            stage_start = time.perf_counter() if trace_enabled else 0.0
+            lidar_transform = self.lidar.sensor.get_transform()
+            lidar_world_sensor_matrix = np.linalg.inv(
+                st.x_to_world_transformation(lidar_transform))
+            if trace_enabled:
+                perf["lidar_precompute_ms"] = (
+                    time.perf_counter() - stage_start) * 1000.0
+            stage_start = time.perf_counter() if trace_enabled else 0.0
             vehicle_list = [
                 ObstacleVehicle(
                     None,
                     None,
                     v,
                     self.lidar.sensor,
-                    self.cav_world.sumo2carla_ids) for v in vehicle_list]
+                    self.cav_world.sumo2carla_ids,
+                    sumo_speed_lookup=sumo_speed_lookup,
+                    lidar_transform=lidar_transform,
+                    lidar_world_sensor_matrix=lidar_world_sensor_matrix,
+                    load_transform=load_transform,
+                    vehicle_location=location)
+                for v, location in vehicle_loc_pairs]
         else:
+            stage_start = time.perf_counter() if trace_enabled else 0.0
             vehicle_list = [
                 ObstacleVehicle(
                     None,
                     None,
                     v,
                     None,
-                    self.cav_world.sumo2carla_ids) for v in vehicle_list]
+                    self.cav_world.sumo2carla_ids,
+                    sumo_speed_lookup=sumo_speed_lookup,
+                    load_transform=load_transform,
+                    vehicle_location=location)
+                for v, location in vehicle_loc_pairs]
+        if trace_enabled:
+            perf["obstacle_build_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
 
         objects.update({'vehicles': vehicle_list})
 
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         if self.camera_visualize:
             while self.rgb_camera[0].image is None:
                 continue
@@ -639,7 +723,11 @@ class PerceptionManager:
                     '%s camera of actor %d, perception deactivated' %
                     (names[i], self.id), rgb_image)
                 cv2.waitKey(1)
+        if trace_enabled:
+            perf["camera_visualize_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
 
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         if self.lidar_visualize:
             while self.lidar.data is None:
                 continue
@@ -650,9 +738,18 @@ class PerceptionManager:
                 self.count,
                 self.lidar.o3d_pointcloud,
                 objects)
+        if trace_enabled:
+            perf["lidar_visualize_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
 
         # add traffic light
-        objects = self.retrieve_traffic_lights(objects)
+        stage_start = time.perf_counter() if trace_enabled else 0.0
+        objects = self.retrieve_traffic_lights(
+            objects, perf if trace_enabled else None)
+        if trace_enabled:
+            perf["traffic_light_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
+            self.perf_last_detect = perf
         self.objects = objects
 
         return objects
@@ -713,6 +810,9 @@ class PerceptionManager:
             camera_transform.location
         camera_rotation = \
             camera_transform.rotation
+        camera_world_sensor_matrix = np.linalg.inv(
+            st.x_to_world_transformation(camera_transform))
+        camera_k_matrix = self.rgb_camera[camera_index].intrinsic
 
         for v in objects['vehicles']:
             # we only draw the bounding box in the fov of camera
@@ -720,10 +820,8 @@ class PerceptionManager:
                 v.get_location(), camera_location,
                 camera_rotation.yaw)
             if angle < 60:
-                bbx_camera = st.get_2d_bb(
-                    v,
-                    self.rgb_camera[camera_index].sensor,
-                    camera_transform)
+                bbx_camera = st.get_2d_bb_with_matrices(
+                    v, camera_k_matrix, camera_world_sensor_matrix)
                 cv2.rectangle(rgb_image,
                               (int(bbx_camera[0, 0]), int(bbx_camera[0, 1])),
                               (int(bbx_camera[1, 0]), int(bbx_camera[1, 1])),
@@ -745,7 +843,7 @@ class PerceptionManager:
             return
 
         world = self.carla_world
-        vehicle_list = world.get_actors().filter("*vehicle*")
+        vehicle_list = self._vehicle_actor_snapshot(world)
         vehicle_list = [v for v in vehicle_list if self.dist(v) < 50 and
                         v.id != self.id]
 
@@ -766,9 +864,10 @@ class PerceptionManager:
                     # the case where the obstacle vehicle is controled by
                     # sumo
                     if self.cav_world.sumo2carla_ids:
-                        sumo_speed = \
-                            get_speed_sumo(self.cav_world.sumo2carla_ids,
-                                           v.id)
+                        sumo_speed_lookup = self._sumo_speed_lookup()
+                        sumo_speed = sumo_speed_lookup(v.id) \
+                            if sumo_speed_lookup is not None else \
+                            get_speed_sumo(self.cav_world.sumo2carla_ids, v.id)
                         if sumo_speed > 0:
                             # todo: consider the yaw angle in the future
                             speed_vector = carla.Vector3D(sumo_speed, 0, 0)
@@ -776,7 +875,7 @@ class PerceptionManager:
 
                     obstacle_vehicle.set_carla_id(v.id)
 
-    def retrieve_traffic_lights(self, objects):
+    def retrieve_traffic_lights(self, objects, perf=None):
         """
         Retrieve the traffic lights nearby from the server  directly.
         Next version may consider add traffic light detection module.
@@ -792,22 +891,72 @@ class PerceptionManager:
             The updated dictionary.
         """
         world = self.carla_world
-        tl_list = world.get_actors().filter('traffic.traffic_light*')
-
         vehicle_location = self.ego_pos.location
-        vehicle_waypoint = self._map.get_waypoint(vehicle_location)
+        trace_enabled = perf is not None
 
-        activate_tl, light_trigger_location = \
-            self._get_active_light(tl_list, vehicle_location, vehicle_waypoint)
+        stage_start = time.perf_counter() if trace_enabled else 0.0
+        vehicle_waypoint = self._map.get_waypoint(vehicle_location)
+        if trace_enabled:
+            perf["traffic_waypoint_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
+
+        if hasattr(self.cav_world, "get_traffic_light_info_snapshot"):
+            stage_start = time.perf_counter() if trace_enabled else 0.0
+            tl_infos = self.cav_world.get_traffic_light_info_snapshot(
+                world, self._map)
+            if trace_enabled:
+                perf["traffic_info_snapshot_ms"] = (
+                    time.perf_counter() - stage_start) * 1000.0
+            stage_start = time.perf_counter() if trace_enabled else 0.0
+            activate_tl, light_trigger_location = \
+                self._get_active_light_from_info(
+                    tl_infos, vehicle_waypoint)
+            if trace_enabled:
+                perf["traffic_active_lookup_ms"] = (
+                    time.perf_counter() - stage_start) * 1000.0
+        else:
+            stage_start = time.perf_counter() if trace_enabled else 0.0
+            tl_list = self._traffic_light_actor_snapshot(world)
+            if trace_enabled:
+                perf["traffic_info_snapshot_ms"] = (
+                    time.perf_counter() - stage_start) * 1000.0
+            stage_start = time.perf_counter() if trace_enabled else 0.0
+            activate_tl, light_trigger_location = \
+                self._get_active_light(
+                    tl_list, vehicle_location, vehicle_waypoint)
+            if trace_enabled:
+                perf["traffic_active_lookup_ms"] = (
+                    time.perf_counter() - stage_start) * 1000.0
 
         objects.update({'traffic_lights': []})
 
+        stage_start = time.perf_counter() if trace_enabled else 0.0
         if activate_tl is not None:
             traffic_light = TrafficLight(activate_tl,
                                          light_trigger_location,
                                          activate_tl.get_state())
             objects['traffic_lights'].append(traffic_light)
+        if trace_enabled:
+            perf["traffic_state_wrap_ms"] = (
+                time.perf_counter() - stage_start) * 1000.0
         return objects
+
+    def _get_active_light_from_info(self, tl_infos, vehicle_waypoint):
+        ve_dir = vehicle_waypoint.transform.get_forward_vector()
+        for info in tl_infos:
+            if info["road_id"] != vehicle_waypoint.road_id:
+                continue
+
+            wp_dir = info["forward_vector"]
+            dot_ve_wp = ve_dir.x * wp_dir.x + \
+                        ve_dir.y * wp_dir.y + \
+                        ve_dir.z * wp_dir.z
+            if dot_ve_wp < 0:
+                continue
+
+            return info["actor"], info["trigger_location"]
+
+        return None, None
 
     def _get_active_light(self, tl_list, vehicle_location, vehicle_waypoint):
         for tl in tl_list:

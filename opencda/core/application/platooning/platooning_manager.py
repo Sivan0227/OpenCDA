@@ -6,6 +6,7 @@
 # Author: Runsheng Xu <rxx3386@ucla.edu>
 # License: TDG-Attribution-NonCommercial-NoDistrib
 
+import os
 import uuid
 import weakref
 
@@ -14,6 +15,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import opencda.core.plan.drive_profile_plotting as open_plt
+
+RUNTIME_DEBUG = os.environ.get(
+    "OPENCDA_RUNTIME_DEBUG", "").lower() in {"1", "true", "yes", "on"}
 
 
 class PlatooningManager(object):
@@ -92,6 +96,28 @@ class PlatooningManager(object):
                                 {'spd': None, 
                                  'pos': None, 
                                  'bounding_box': None}}
+        self.gfs_output_min = config_yaml.get('gfs_output_min', 1.0)
+        self.gfs_output_max = config_yaml.get('gfs_output_max', 9.0)
+        self.gfs_event_duration = config_yaml.get('gfs_event_duration', 30.0)
+        self.gfs_gap_eta = config_yaml.get('gfs_gap_eta', 0.6)
+        self.gfs_event_counter = 0
+        self.gfs_event_context = {
+            'active': False,
+            'event_id': None,
+            'threshold': None,
+            'normalized_output': None,
+            'trigger_ttc': None,
+            'source': '',
+            'start_time': None,
+            'end_time': None,
+            'snapshot': None,
+            'update_seq': 0,
+            'last_update_time': None,
+            'last_threshold': None,
+            'threshold_delta': 0.0,
+            'refresh_source': '',
+            'rolling_frozen': False,
+        }
 
     def set_lane_choice(self,lane_choice):
         self.lane_choice = lane_choice
@@ -347,7 +373,8 @@ class PlatooningManager(object):
 
         gap = self._bumper_gap(vm, front_loc, front_box)
         safety_gap = getattr(vm.agent, 'emergency_safey_gap', 0.0)
-        available_distance = gap - safety_gap
+        time_gap = getattr(vm.agent, 'inter_gap', 0.0)
+        available_distance = gap - safety_gap - ego_speed * time_gap
         if available_distance <= 0.0:
             return self.centralized_avoidance_max_dece
 
@@ -398,12 +425,120 @@ class PlatooningManager(object):
             return control_list
         for (i, control) in enumerate(control_list):
             vm = self.vehicle_manager_list[i]
-            print(
-                f"[APPLY id={vm.vehicle.id}] throttle={control.throttle:.3f} "
-                f"brake={control.brake:.3f} steer={control.steer:.3f}")
+            if RUNTIME_DEBUG:
+                print(
+                    f"[APPLY id={vm.vehicle.id}] "
+                    f"throttle={control.throttle:.3f} "
+                    f"brake={control.brake:.3f} steer={control.steer:.3f}")
             self.vehicle_manager_list[i].vehicle.apply_control(control)
 
         return control_list
+
+    def begin_gfs_event(self, snapshot, threshold, normalized_output,
+                        trigger_ttc, source, start_time):
+        """Create or refresh the shared platoon-level GFS event context."""
+
+        self.gfs_event_counter += 1
+        event_id = f"gfs_event_{self.gfs_event_counter}"
+        self.gfs_event_context = {
+            'active': True,
+            'event_id': event_id,
+            'threshold': threshold,
+            'normalized_output': normalized_output,
+            'trigger_ttc': trigger_ttc,
+            'source': source,
+            'start_time': start_time,
+            'end_time': start_time + self.gfs_event_duration,
+            'snapshot': snapshot,
+            'update_seq': 0,
+            'last_update_time': start_time,
+            'last_threshold': None,
+            'threshold_delta': 0.0,
+            'refresh_source': source,
+            'rolling_frozen': False,
+        }
+        if snapshot is not None:
+            snapshot.event_id = event_id
+            snapshot.output_threshold = threshold
+        return self.gfs_event_context
+
+    def should_refresh_gfs_event(self, current_time, refresh_period):
+        """Return whether the active GFS event is due for a rolling update."""
+
+        context = self.get_gfs_event_context(current_time)
+        if not context.get('active', False):
+            return False
+        last_update_time = context.get('last_update_time', None)
+        if last_update_time is None:
+            return True
+        return current_time - last_update_time >= max(refresh_period, 1e-6)
+
+    def refresh_gfs_event(self, snapshot, threshold, normalized_output,
+                          trigger_ttc, source, update_time):
+        """Refresh an active GFS context without creating a new event id."""
+
+        context = self.get_gfs_event_context(update_time)
+        if not context.get('active', False):
+            return self.begin_gfs_event(
+                snapshot=snapshot,
+                threshold=threshold,
+                normalized_output=normalized_output,
+                trigger_ttc=trigger_ttc,
+                source=source,
+                start_time=update_time)
+
+        previous_threshold = context.get('threshold', None)
+        threshold_delta = 0.0 if previous_threshold is None else \
+            threshold - previous_threshold
+        context.update({
+            'threshold': threshold,
+            'normalized_output': normalized_output,
+            'trigger_ttc': trigger_ttc,
+            'source': source,
+            'snapshot': snapshot,
+            'update_seq': context.get('update_seq', 0) + 1,
+            'last_update_time': update_time,
+            'last_threshold': previous_threshold,
+            'threshold_delta': threshold_delta,
+            'refresh_source': source,
+        })
+        if snapshot is not None:
+            snapshot.event_id = context.get('event_id', None)
+            snapshot.output_threshold = threshold
+        return context
+
+    def clear_gfs_event(self):
+        """Release the shared GFS event context."""
+
+        self.gfs_event_context = {
+            'active': False,
+            'event_id': None,
+            'threshold': None,
+            'normalized_output': None,
+            'trigger_ttc': None,
+            'source': '',
+            'start_time': None,
+            'end_time': None,
+            'snapshot': None,
+            'update_seq': 0,
+            'last_update_time': None,
+            'last_threshold': None,
+            'threshold_delta': 0.0,
+            'refresh_source': '',
+            'rolling_frozen': False,
+        }
+
+    def get_gfs_event_context(self, current_time=None):
+        """Return the active GFS event context, clearing expired events."""
+
+        context = self.gfs_event_context
+        if not context.get('active', False):
+            return context
+        end_time = context.get('end_time', None)
+        if current_time is not None and end_time is not None and \
+                current_time >= end_time:
+            self.clear_gfs_event()
+        return self.gfs_event_context
 
     def evaluate(self):
         """

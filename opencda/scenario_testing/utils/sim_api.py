@@ -8,6 +8,7 @@ please use cosim_api.py.
 # License: TDG-Attribution-NonCommercial-NoDistrib
 
 import math
+import os
 import random
 import sys
 import json
@@ -207,29 +208,39 @@ class ScenarioManager:
 
         self.client = \
             carla.Client('localhost', simulation_config['client_port'])
-        self.client.set_timeout(10.0)
+        self.client.set_timeout(float(
+            os.environ.get('OPENCDA_CARLA_TIMEOUT_SEC', '10.0')))
         for i in range(len(self.client.get_available_maps())):
             print(self.client.get_available_maps()[i])
 
         if xodr_path:
             self.world = load_customized_world(xodr_path, self.client)
         elif town:
-            try:
-                self.world = self.client.load_world(town)
-            except RuntimeError:
-                current_world = self.client.get_world()
-                current_map_name = current_world.get_map().name
-                if current_map_name.split('/')[-1] == town:
-                    print(
-                        f"{bcolors.WARNING} load_world({town}) failed; "
-                        f"falling back to the already loaded world "
-                        f"{current_map_name}.{bcolors.ENDC}")
-                    self.world = current_world
-                else:
-                    print(
-                        f"{bcolors.FAIL} %s is not found in your CARLA repo! "
-                        f"Please download all town maps to your CARLA "
-                        f"repo!{bcolors.ENDC}" % town)
+            current_world = self.client.get_world()
+            current_map_name = current_world.get_map().name
+            if simulation_config.get('reuse_loaded_world', False) and \
+                    current_map_name.split('/')[-1] == town:
+                print(
+                    f"{bcolors.OKGREEN} reusing loaded world "
+                    f"{current_map_name}.{bcolors.ENDC}")
+                self.world = current_world
+            else:
+                try:
+                    self.world = self.client.load_world(town)
+                except RuntimeError:
+                    current_world = self.client.get_world()
+                    current_map_name = current_world.get_map().name
+                    if current_map_name.split('/')[-1] == town:
+                        print(
+                            f"{bcolors.WARNING} load_world({town}) failed; "
+                            f"falling back to the already loaded world "
+                            f"{current_map_name}.{bcolors.ENDC}")
+                        self.world = current_world
+                    else:
+                        print(
+                            f"{bcolors.FAIL} %s is not found in your CARLA repo! "
+                            f"Please download all town maps to your CARLA "
+                            f"repo!{bcolors.ENDC}" % town)
         else:
             self.world = self.client.get_world()
 
@@ -243,6 +254,8 @@ class ScenarioManager:
             new_settings.synchronous_mode = True
             new_settings.fixed_delta_seconds = \
                 simulation_config['fixed_delta_seconds']
+            # Keep the native CARLA viewport visible for all GFS/FSM runs.
+            new_settings.no_rendering_mode = False
         else:
             sys.exit(
                 'ERROR: Current version only supports sync simulation mode')
